@@ -1,0 +1,584 @@
+import { SITE_CONFIG } from '/config.js';
+import { QR_MATRICES } from '/club-card/qr-matrices.js';
+
+const COPY = {
+  ru: {
+    backToSite: '← На сайт',
+    eyebrow: 'CR80 · 85.6 × 54 мм · 300 DPI · Реальный QR-код',
+    title: 'Клубная карта мини-гостиницы (−5% / −10%)',
+    lead: 'Накопительная карта постоянного гостя — действует только на проживание в мини-гостинице (на дрессировку не распространяется): повторный (2-й) визит — скидка 5%, с 3-го визита — 10% макс.',
+    frontLabel: 'Лицевая сторона',
+    backLabel: 'Оборотная сторона с QR-кодом',
+    settingsHeading: 'Настройка карты',
+    qrTargetLabel: 'Куда ведёт QR-код',
+    qrTargets: {
+      site: 'Сайт (leonid-vakalov.vercel.app)',
+      telegram: 'Telegram @Leonic66',
+      group: 'TG-группа @montedog',
+      instagram: 'Instagram @vakalovleonid',
+    },
+    ownerLabel: 'Имя владельца (необязательно)',
+    ownerPlaceholder: 'Например: Александр (или пусто для тиража)',
+    dogLabel: 'Кличка собаки (необязательно)',
+    dogPlaceholder: 'Например: Тай или Плюша',
+    cardNoLabel: 'Номер карты',
+    downloadBoth: 'Скачать обе стороны (PNG · 300 DPI)',
+    downloadFront: 'Лицевая PNG',
+    downloadBack: 'Оборот PNG',
+    printCard: 'Распечатать в размере 85.6 × 54 мм',
+    hint: 'QR-код сгенерирован с повышенной коррекцией ошибок (уровень Q) — уверенно сканируется камерой смартфона даже при печати на пластике или плотной бумаге.',
+    card: {
+      cityLine: 'БЕЛГРАД · НОВИ-САД · СЕРБИЯ',
+      badge: 'HOTEL CARD',
+      discountPrefix: 'ДО',
+      discountTitle: 'НА МИНИ-ГОСТИНИЦУ',
+      servicesLine: 'Карта постоянного гостя',
+      stamps: [
+        { step: '1-Й ВИЗИТ', val: '2 000 RSD' },
+        { step: '2-Й ВИЗИТ', val: '−5%' },
+        { step: '3-Й+ ВИЗИТ', val: '−10% MAX' },
+      ],
+      defaultMember: 'ПОСТОЯННЫЙ ГОСТЬ',
+      memberCaption: 'ВЛАДЕЛЕЦ КАРТЫ',
+      backTitle: 'Карта гостя мини-гостиницы',
+      backSub: 'Накопительная скидка только на проживание:',
+      perks: [
+        '1-й визит — базовая ставка 2 000 RSD / сутки',
+        '2-й визит (повторный) — скидка 5% (1 900 RSD / сут.)',
+        '3-й и последующие визиты — 10% max (1 800 RSD / сут.)',
+        'Только на проживание в гостинице (на дрессировку не действует)',
+      ],
+      scanCaption: 'НАВЕДИТЕ КАМЕРУ',
+    },
+  },
+  sr: {
+    backToSite: '← Nazad na sajt',
+    eyebrow: 'CR80 · 85.6 × 54 mm · 300 DPI · Pravi QR kod',
+    title: 'Klubska kartica mini-pansiona (−5% / −10%)',
+    lead: 'Kartica lojalnosti za stalne goste mini-pansiona: 2. boravak — popust 5%, od 3. boravka — maksimalni popust 10%. Spremna za slanje klijentima i za štampu 85.6 × 54 mm.',
+    frontLabel: 'Prednja strana',
+    backLabel: 'Poleđina sa QR kodom',
+    settingsHeading: 'Podešavanje kartice',
+    qrTargetLabel: 'Gde vodi QR kod',
+    qrTargets: {
+      site: 'Sajt (leonid-vakalov.vercel.app)',
+      telegram: 'Telegram @Leonic66',
+      group: 'TG grupa @montedog',
+      instagram: 'Instagram @vakalovleonid',
+    },
+    ownerLabel: 'Ime vlasnika (opciono)',
+    ownerPlaceholder: 'Npr. Nikola (ili prazno za štampu)',
+    dogLabel: 'Ime psa (opciono)',
+    dogPlaceholder: 'Npr. Taj ili Pljuša',
+    cardNoLabel: 'Broj kartice',
+    downloadBoth: 'Preuzmi obe strane (PNG · 300 DPI)',
+    downloadFront: 'Prednja PNG',
+    downloadBack: 'Poleđina PNG',
+    printCard: 'Štampaj u formatu 85.6 × 54 mm',
+    hint: 'QR kod koristi visok nivo korekcije grešaka (Q) i pouzdano se skenira na plastičnim i papirnim karticama.',
+    card: {
+      cityLine: 'BEOGRAD · NOVI SAD · SRBIJA',
+      badge: 'HOTEL CARD',
+      discountPrefix: 'DO',
+      discountTitle: 'ZA MINI-PANSION',
+      servicesLine: 'Kartica stalnog gosta',
+      stamps: [
+        { step: '1. BORAVAK', val: '2.000 RSD' },
+        { step: '2. BORAVAK', val: '−5%' },
+        { step: '3.+ BORAVAK', val: '−10% MAX' },
+      ],
+      defaultMember: 'STALNI GOST',
+      memberCaption: 'VLASNIK KARTICE',
+      backTitle: 'Kartica gosta mini-pansiona',
+      backSub: 'Popust važi isključivo za boravak u pansionu:',
+      perks: [
+        '1. boravak — osnovna cena 2.000 RSD / dan',
+        '2. boravak (ponovni) — popust 5% (1.900 RSD / dan)',
+        '3. i svaki sledeći boravak — 10% max (1.800 RSD / dan)',
+        'Samo za boravak u pansionu (ne važi za dresuru)',
+      ],
+      scanCaption: 'SKENIRAJ KAMEROM',
+    },
+  },
+  en: {
+    backToSite: '← Back to site',
+    eyebrow: 'CR80 · 85.6 × 54 mm · 300 DPI · Real QR Code',
+    title: 'Mini-Hotel Club Card (5% / 10% Off)',
+    lead: 'Repeat-stay loyalty card exclusively for the mini-hotel: 2nd stay gets 5% off, 3rd stay and beyond gets the maximum 10% off. Ready for digital sharing or CR80 85.6 × 54 mm printing.',
+    frontLabel: 'Front Side',
+    backLabel: 'Back Side with QR Code',
+    settingsHeading: 'Card Settings',
+    qrTargetLabel: 'QR Destination',
+    qrTargets: {
+      site: 'Website (leonid-vakalov.vercel.app)',
+      telegram: 'Telegram @Leonic66',
+      group: 'TG Group @montedog',
+      instagram: 'Instagram @vakalovleonid',
+    },
+    ownerLabel: 'Owner Name (optional)',
+    ownerPlaceholder: 'e.g. David (or blank for print batch)',
+    dogLabel: 'Dog Name (optional)',
+    dogPlaceholder: 'e.g. Tai or Plyusha',
+    cardNoLabel: 'Card Number',
+    downloadBoth: 'Download Both Sides (PNG · 300 DPI)',
+    downloadFront: 'Front PNG',
+    downloadBack: 'Back PNG',
+    printCard: 'Print at 85.6 × 54 mm',
+    hint: 'QR code is encoded with Level-Q error correction for instant smartphone scanning in both digital and printed formats.',
+    card: {
+      cityLine: 'BELGRADE · NOVI SAD · SERBIA',
+      badge: 'HOTEL CARD',
+      discountPrefix: 'UP TO',
+      discountTitle: 'MINI-HOTEL STAY',
+      servicesLine: 'Repeat Guest Loyalty Card',
+      stamps: [
+        { step: '1ST STAY', val: '2,000 RSD' },
+        { step: '2ND STAY', val: '−5%' },
+        { step: '3RD+ STAY', val: '−10% MAX' },
+      ],
+      defaultMember: 'RETURNING GUEST',
+      memberCaption: 'CARDHOLDER',
+      backTitle: 'Mini-Hotel Loyalty Card',
+      backSub: 'Repeat-stay discount for mini-hotel boarding only:',
+      perks: [
+        '1st stay — standard rate 2,000 RSD / day',
+        '2nd stay — 5% off (1,900 RSD / day)',
+        '3rd stay & beyond — 10% max off (1,800 RSD / day)',
+        'Mini-hotel boarding only (does not apply to training)',
+      ],
+      scanCaption: 'SCAN WITH CAMERA',
+    },
+  },
+};
+
+const QR_SHORT_LABELS = {
+  site: 'leonid-vakalov.vercel.app',
+  telegram: 't.me/Leonic66',
+  group: 't.me/montedog',
+  instagram: 'instagram.com/vakalovleonid',
+};
+
+const state = {
+  lang: localStorage.getItem('terrak9_lang') || 'ru',
+  qrTarget: 'site',
+  owner: '',
+  dog: '',
+  cardNo: 'LV-001',
+};
+
+if (!COPY[state.lang]) state.lang = 'ru';
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawFront(canvas) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+  const c = COPY[state.lang].card;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#132019');
+  bg.addColorStop(0.55, '#1A2D23');
+  bg.addColorStop(1, '#121E17');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(W * 0.84, H * 0.18, 20, W * 0.84, H * 0.18, 420);
+  glow.addColorStop(0, 'rgba(184, 88, 53, 0.28)');
+  glow.addColorStop(1, 'rgba(184, 88, 53, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(246, 243, 236, 0.065)';
+  ctx.lineWidth = 2;
+  const curves = [
+    [-40, 520, 220, 440, 480, 550, 1060, 390],
+    [-40, 440, 260, 350, 540, 460, 1060, 280],
+    [-40, 340, 290, 240, 620, 340, 1060, 160],
+    [160, 660, 480, 510, 760, 560, 1060, 470],
+  ];
+  curves.forEach(([x0, y0, c1x, c1y, c2x, c2y, x1, y1]) => {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x1, y1);
+    ctx.stroke();
+  });
+  ctx.restore();
+
+  ctx.strokeStyle = 'rgba(217, 152, 118, 0.34)';
+  ctx.lineWidth = 2;
+  roundRect(ctx, 28, 28, W - 56, H - 56, 20);
+  ctx.stroke();
+
+  // Top-left monogram emblem
+  const mx = 68;
+  const my = 62;
+  ctx.strokeStyle = '#E8C4AD';
+  ctx.lineWidth = 2.6;
+  roundRect(ctx, mx, my, 54, 54, 13);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(mx + 14, my + 15);
+  ctx.lineTo(mx + 14, my + 39);
+  ctx.lineTo(mx + 26, my + 39);
+  ctx.moveTo(mx + 29, my + 15);
+  ctx.lineTo(mx + 36, my + 39);
+  ctx.lineTo(mx + 43, my + 15);
+  ctx.strokeStyle = '#F6F3EC';
+  ctx.lineWidth = 2.8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(mx + 24.5, my + 17, 3.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#D98562';
+  ctx.fill();
+
+  ctx.fillStyle = '#F6F3EC';
+  ctx.font = '700 28px "Manrope", sans-serif';
+  ctx.fillText(SITE_CONFIG.brandName, 140, 88);
+
+  ctx.fillStyle = 'rgba(246, 243, 236, 0.62)';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText(c.cityLine, 140, 114);
+
+  // Top-right HOTEL CARD badge
+  ctx.fillStyle = 'rgba(184, 88, 53, 0.24)';
+  ctx.strokeStyle = 'rgba(217, 133, 98, 0.65)';
+  ctx.lineWidth = 1.8;
+  roundRect(ctx, W - 252, 64, 184, 44, 22);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#F4C3AB';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(c.badge, W - 160, 92);
+  ctx.textAlign = 'left';
+
+  // Centerpiece: −5% / −10% + Mini-Hotel title
+  ctx.fillStyle = '#E8B294';
+  ctx.font = '500 16px "JetBrains Mono", monospace';
+  ctx.fillText(c.discountPrefix, 70, 212);
+
+  const foil = ctx.createLinearGradient(68, 210, 420, 360);
+  foil.addColorStop(0, '#F7DFC9');
+  foil.addColorStop(0.5, '#E4A480');
+  foil.addColorStop(1, '#C56B45');
+  ctx.fillStyle = foil;
+  ctx.font = '700 132px "Manrope", sans-serif';
+  ctx.fillText('−10%', 64, 336);
+
+  // Vertical hairline divider
+  ctx.strokeStyle = 'rgba(246, 243, 236, 0.22)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(430, 200);
+  ctx.lineTo(430, 344);
+  ctx.stroke();
+
+  // Right text next to -10%
+  ctx.fillStyle = '#F6F3EC';
+  ctx.font = '700 32px "Manrope", sans-serif';
+  ctx.fillText(c.discountTitle, 464, 250);
+
+  ctx.fillStyle = 'rgba(246, 243, 236, 0.78)';
+  ctx.font = '500 22px "Manrope", sans-serif';
+  ctx.fillText(c.servicesLine, 464, 290);
+
+  // 3-step loyalty tier pills (1st -> 2nd -5% -> 3rd+ -10% MAX)
+  const pillW = 148;
+  const pillH = 66;
+  const pillY = 374;
+  c.stamps.forEach((st, idx) => {
+    const px = 68 + idx * (pillW + 18);
+    const isMax = idx === 2;
+    ctx.fillStyle = isMax ? 'rgba(184, 88, 53, 0.32)' : 'rgba(246, 243, 236, 0.06)';
+    ctx.strokeStyle = isMax ? 'rgba(217, 133, 98, 0.85)' : 'rgba(246, 243, 236, 0.2)';
+    ctx.lineWidth = 1.6;
+    roundRect(ctx, px, pillY, pillW, pillH, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(246, 243, 236, 0.62)';
+    ctx.font = '500 12px "JetBrains Mono", monospace';
+    ctx.fillText(st.step, px + 14, pillY + 24);
+
+    ctx.fillStyle = isMax ? '#F6D5C2' : '#F6F3EC';
+    ctx.font = '700 20px "JetBrains Mono", monospace';
+    ctx.fillText(st.val, px + 14, pillY + 51);
+  });
+
+  // Bottom bar divider
+  ctx.strokeStyle = 'rgba(246, 243, 236, 0.14)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(68, 486);
+  ctx.lineTo(W - 68, 486);
+  ctx.stroke();
+
+  // Bottom left: Member name & dog
+  ctx.fillStyle = 'rgba(246, 243, 236, 0.5)';
+  ctx.font = '500 13px "JetBrains Mono", monospace';
+  ctx.fillText(c.memberCaption, 68, 520);
+
+  const memberParts = [state.owner.trim(), state.dog.trim()].filter(Boolean);
+  const memberLine = memberParts.length ? memberParts.join(' & ').toUpperCase() : c.defaultMember;
+  ctx.fillStyle = '#F6F3EC';
+  ctx.font = '600 25px "Manrope", sans-serif';
+  ctx.fillText(memberLine.slice(0, 34), 68, 558);
+
+  // Bottom right: Card number
+  const cardNoText = (state.cardNo.trim() || 'LV-001').toUpperCase();
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(246, 243, 236, 0.5)';
+  ctx.font = '500 13px "JetBrains Mono", monospace';
+  ctx.fillText('CARD ID', W - 68, 520);
+
+  ctx.fillStyle = '#F0B092';
+  ctx.font = '500 26px "JetBrains Mono", monospace';
+  ctx.fillText(`№ ${cardNoText}`, W - 68, 558);
+  ctx.textAlign = 'left';
+}
+
+function drawBack(canvas) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+  const c = COPY[state.lang].card;
+  const qrData = QR_MATRICES[state.qrTarget] || QR_MATRICES.site;
+
+  ctx.clearRect(0, 0, W, H);
+
+  ctx.fillStyle = '#F6F3EC';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = '#17251D';
+  ctx.fillRect(0, 0, W, 16);
+
+  ctx.strokeStyle = 'rgba(23, 37, 29, 0.14)';
+  ctx.lineWidth = 2;
+  roundRect(ctx, 28, 38, W - 56, H - 66, 20);
+  ctx.stroke();
+
+  // Left Column
+  ctx.fillStyle = '#B85835';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText(`${SITE_CONFIG.brandName} · ${c.badge}`, 64, 88);
+
+  ctx.fillStyle = '#17251D';
+  ctx.font = '600 42px "Cormorant Garamond", Georgia, serif';
+  ctx.fillText(c.backTitle, 64, 142);
+
+  ctx.fillStyle = '#5A6960';
+  ctx.font = '500 18px "Manrope", sans-serif';
+  ctx.fillText(c.backSub, 64, 178);
+
+  let py = 228;
+  c.perks.forEach((line, idx) => {
+    ctx.fillStyle = idx === 2 ? '#B85835' : '#2D4A3A';
+    ctx.beginPath();
+    ctx.arc(72, py - 6, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = idx === 3 ? '#5A6960' : '#17251D';
+    ctx.font = idx === 2 ? '700 19px "Manrope", sans-serif' : '600 18px "Manrope", sans-serif';
+    ctx.fillText(line, 92, py);
+    py += 44;
+  });
+
+  ctx.strokeStyle = 'rgba(23, 37, 29, 0.14)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(64, 424);
+  ctx.lineTo(615, 424);
+  ctx.stroke();
+
+  ctx.fillStyle = '#17251D';
+  ctx.font = '700 23px "JetBrains Mono", monospace';
+  ctx.fillText(SITE_CONFIG.phoneDisplay, 64, 466);
+
+  ctx.fillStyle = '#5A6960';
+  ctx.font = '500 16px "Manrope", sans-serif';
+  ctx.fillText('Viber · WhatsApp · Telegram', 64, 494);
+
+  ctx.fillStyle = '#17251D';
+  ctx.font = '500 17px "JetBrains Mono", monospace';
+  ctx.fillText(`TG: @${SITE_CONFIG.telegramUsername}  ·  ${SITE_CONFIG.telegramGroupHandle}`, 64, 534);
+  ctx.fillText(`IG: ${SITE_CONFIG.instagramHandle}  ·  leonid-vakalov.vercel.app`, 64, 566);
+
+  // Right Column: Scannable QR card
+  const boxX = 650;
+  const boxY = 82;
+  const boxW = 296;
+  const boxH = 382;
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.strokeStyle = 'rgba(23, 37, 29, 0.14)';
+  ctx.lineWidth = 2;
+  roundRect(ctx, boxX, boxY, boxW, boxH, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  const quiet = 26;
+  const qrArea = boxW - quiet * 2;
+  const cell = Math.floor(qrArea / qrData.size);
+  const actualSize = cell * qrData.size;
+  const startX = boxX + Math.floor((boxW - actualSize) / 2);
+  const startY = boxY + 28;
+
+  ctx.fillStyle = '#15221B';
+  for (let r = 0; r < qrData.size; r++) {
+    const row = qrData.rows[r];
+    for (let col = 0; col < qrData.size; col++) {
+      if (row[col] === '1') {
+        ctx.fillRect(startX + col * cell, startY + r * cell, cell, cell);
+      }
+    }
+  }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#B85835';
+  ctx.font = '500 13px "JetBrains Mono", monospace';
+  ctx.fillText(c.scanCaption, boxX + boxW / 2, startY + actualSize + 36);
+
+  ctx.fillStyle = '#17251D';
+  ctx.font = '600 14px "JetBrains Mono", monospace';
+  ctx.fillText(QR_SHORT_LABELS[state.qrTarget], boxX + boxW / 2, startY + actualSize + 62);
+
+  const cardNoText = (state.cardNo.trim() || 'LV-001').toUpperCase();
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#5A6960';
+  ctx.font = '500 18px "JetBrains Mono", monospace';
+  ctx.fillText(`№ ${cardNoText}`, W - 64, 566);
+  ctx.textAlign = 'left';
+}
+
+function renderUI() {
+  const t = COPY[state.lang];
+  document.documentElement.lang = state.lang;
+  document.getElementById('backToSiteBtn').textContent = t.backToSite;
+  document.getElementById('backToSiteBtn').href = state.lang === 'ru' ? '/' : `/${state.lang}/`;
+  document.getElementById('studioEyebrow').textContent = t.eyebrow;
+  document.getElementById('studioTitle').textContent = t.title;
+  document.getElementById('studioLead').textContent = t.lead;
+  document.getElementById('frontLabel').textContent = t.frontLabel;
+  document.getElementById('backLabel').textContent = t.backLabel;
+  document.getElementById('activeQrUrlBadge').textContent = QR_SHORT_LABELS[state.qrTarget];
+  document.getElementById('settingsHeading').textContent = t.settingsHeading;
+  document.getElementById('qrTargetLabel').textContent = t.qrTargetLabel;
+  document.getElementById('ownerLabel').textContent = t.ownerLabel;
+  document.getElementById('ownerInput').placeholder = t.ownerPlaceholder;
+  document.getElementById('dogLabel').textContent = t.dogLabel;
+  document.getElementById('dogInput').placeholder = t.dogPlaceholder;
+  document.getElementById('cardNoLabel').textContent = t.cardNoLabel;
+  document.getElementById('downloadBothBtn').textContent = t.downloadBoth;
+  document.getElementById('downloadFrontBtn').textContent = t.downloadFront;
+  document.getElementById('downloadBackBtn').textContent = t.downloadBack;
+  document.getElementById('printCardBtn').textContent = t.printCard;
+  document.getElementById('studioHint').textContent = t.hint;
+
+  document.querySelectorAll('[data-card-lang]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.cardLang === state.lang);
+  });
+  document.querySelectorAll('[data-qr]').forEach((btn) => {
+    const key = btn.dataset.qr;
+    if (t.qrTargets[key]) btn.textContent = t.qrTargets[key];
+    btn.classList.toggle('is-active', key === state.qrTarget);
+  });
+
+  drawFront(document.getElementById('frontCanvas'));
+  drawBack(document.getElementById('backCanvas'));
+}
+
+function downloadCanvas(canvas, filename) {
+  const link = document.createElement('a');
+  link.download = filename;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+function downloadCombined() {
+  const front = document.getElementById('frontCanvas');
+  const back = document.getElementById('backCanvas');
+  const pad = 48;
+  const combined = document.createElement('canvas');
+  combined.width = front.width + pad * 2;
+  combined.height = front.height * 2 + pad * 3;
+  const ctx = combined.getContext('2d');
+  ctx.fillStyle = '#EDE7DA';
+  ctx.fillRect(0, 0, combined.width, combined.height);
+  ctx.drawImage(front, pad, pad);
+  ctx.drawImage(back, pad, front.height + pad * 2);
+  const slug = (state.cardNo.trim() || 'LV-001').replace(/[^a-zA-Z0-9_-]/g, '');
+  downloadCanvas(combined, `leonid-vakalov-hotel-card-${slug}-${state.lang}.png`);
+}
+
+function bindEvents() {
+  document.querySelectorAll('[data-card-lang]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.lang = btn.dataset.cardLang;
+      renderUI();
+    });
+  });
+
+  document.querySelectorAll('[data-qr]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.qrTarget = btn.dataset.qr;
+      renderUI();
+    });
+  });
+
+  document.getElementById('ownerInput').addEventListener('input', (e) => {
+    state.owner = e.target.value;
+    drawFront(document.getElementById('frontCanvas'));
+  });
+
+  document.getElementById('dogInput').addEventListener('input', (e) => {
+    state.dog = e.target.value;
+    drawFront(document.getElementById('frontCanvas'));
+  });
+
+  document.getElementById('cardNoInput').addEventListener('input', (e) => {
+    state.cardNo = e.target.value;
+    drawFront(document.getElementById('frontCanvas'));
+    drawBack(document.getElementById('backCanvas'));
+  });
+
+  document.getElementById('downloadFrontBtn').addEventListener('click', () => {
+    const slug = (state.cardNo.trim() || 'LV-001').replace(/[^a-zA-Z0-9_-]/g, '');
+    downloadCanvas(document.getElementById('frontCanvas'), `leonid-vakalov-hotel-card-front-${slug}.png`);
+  });
+
+  document.getElementById('downloadBackBtn').addEventListener('click', () => {
+    const slug = (state.cardNo.trim() || 'LV-001').replace(/[^a-zA-Z0-9_-]/g, '');
+    downloadCanvas(document.getElementById('backCanvas'), `leonid-vakalov-hotel-card-back-qr-${slug}.png`);
+  });
+
+  document.getElementById('downloadBothBtn').addEventListener('click', downloadCombined);
+  document.getElementById('printCardBtn').addEventListener('click', () => window.print());
+}
+
+async function init() {
+  bindEvents();
+  renderUI();
+  if (document.fonts && document.fonts.ready) {
+    await document.fonts.ready;
+    renderUI();
+  }
+}
+
+init();

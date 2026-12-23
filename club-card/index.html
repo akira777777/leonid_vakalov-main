@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Клубная карта мини-гостиницы (−5% / −10%) с QR-кодом · Леонид Вакалов</title>
+  <meta name="description" content="Накопительная клубная карта мини-гостиницы Леонида Вакалова (2-й визит −5%, с 3-го визита −10% макс.) с QR-кодом и выгрузкой PNG 300 DPI." />
+  <meta name="theme-color" content="#17251D" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/club-card/club-card.css" />
+</head>
+<body>
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand" aria-label="На главную">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1.5" y="1.5" width="25" height="25" rx="6" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M8.5 8.5V19.5H14.5M15.5 8.5L18.8 19.5L22 8.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="13.5" cy="9.5" r="1.8" fill="#B85835"/>
+          </svg>
+        </span>
+        <span class="brand-text">LEONID VAKALOV</span>
+      </a>
+
+      <div class="header-controls">
+        <div class="segmented" role="group" aria-label="Язык карты">
+          <button type="button" class="seg-btn is-active" data-card-lang="ru">RU</button>
+          <button type="button" class="seg-btn" data-card-lang="sr">SR</button>
+          <button type="button" class="seg-btn" data-card-lang="en">EN</button>
+        </div>
+        <a href="/" class="btn btn-outline btn-sm" id="backToSiteBtn">← На сайт</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="studio-main">
+    <div class="container">
+      <div class="studio-head">
+        <span class="eyebrow" id="studioEyebrow">CR80 · 85.6 × 54 мм · 300 DPI · Реальный QR-код</span>
+        <h1 class="section-title" id="studioTitle">Клубная карта мини-гостиницы (−5% / −10%)</h1>
+        <p class="section-lead" id="studioLead">
+          Накопительная карта постоянного гостя — действует только на проживание в мини-гостинице (на дрессировку не распространяется): 2-й визит −5%, с 3-го визита −10% макс. Готова к отправке в мессенджер и к печати 85.6 × 54 мм.
+        </p>
+      </div>
+
+      <div class="studio-layout">
+        <!-- LIVE CARD PREVIEW (FRONT + BACK) -->
+        <section class="cards-stage" aria-label="Предпросмотр клубной карты">
+          <div class="card-block">
+            <div class="card-block-label">
+              <span id="frontLabel">Лицевая сторона</span>
+              <span class="mono-dim">1011 × 638 px · 300 DPI</span>
+            </div>
+            <div class="card-frame">
+              <canvas id="frontCanvas" width="1011" height="638" aria-label="Лицевая сторона клубной карты"></canvas>
+            </div>
+          </div>
+
+          <div class="card-block">
+            <div class="card-block-label">
+              <span id="backLabel">Оборотная сторона с QR-кодом</span>
+              <span class="mono-dim" id="activeQrUrlBadge">leonid-vakalov.vercel.app</span>
+            </div>
+            <div class="card-frame">
+              <canvas id="backCanvas" width="1011" height="638" aria-label="Оборотная сторона клубной карты с QR-кодом"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- CONTROLS & DOWNLOADS -->
+        <aside class="studio-controls">
+          <div class="control-card">
+            <h2 class="control-heading" id="settingsHeading">Настройка карты</h2>
+
+            <div class="field-group">
+              <label class="field-label" id="qrTargetLabel">Куда ведёт QR-код</label>
+              <div class="qr-target-grid" id="qrTargetGrid">
+                <button type="button" class="qr-target-btn is-active" data-qr="site">Сайт (leonid-vakalov.vercel.app)</button>
+                <button type="button" class="qr-target-btn" data-qr="telegram">Telegram @Leonic66</button>
+                <button type="button" class="qr-target-btn" data-qr="group">TG-группа @montedog</button>
+                <button type="button" class="qr-target-btn" data-qr="instagram">Instagram @vakalovleonid</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="ownerInput" id="ownerLabel">Имя владельца (необязательно)</label>
+              <input type="text" id="ownerInput" class="quiz-input" placeholder="Например: Александр / оставьте пустым для тиража" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="dogInput" id="dogLabel">Кличка собаки (необязательно)</label>
+              <input type="text" id="dogInput" class="quiz-input" placeholder="Например: Тай или Плюша" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="cardNoInput" id="cardNoLabel">Номер карты</label>
+              <input type="text" id="cardNoInput" class="quiz-input" value="LV-001" placeholder="LV-001" />
+            </div>
+
+            <div class="download-stack">
+              <button type="button" class="btn btn-primary btn-full" id="downloadBothBtn">Скачать обе стороны (PNG · 300 DPI)</button>
+              <div class="download-pair">
+                <button type="button" class="btn btn-outline btn-sm" id="downloadFrontBtn">Лицевая PNG</button>
+                <button type="button" class="btn btn-outline btn-sm" id="downloadBackBtn">Оборот PNG</button>
+              </div>
+              <button type="button" class="btn btn-ghost btn-full" id="printCardBtn">Распечатать в размере 85.6 × 54 мм</button>
+            </div>
+
+            <p class="studio-hint" id="studioHint">
+              QR-код сгенерирован с повышенной коррекцией ошибок (уровень Q) — уверенно сканируется камерой смартфона даже при печати на пластике или плотной бумаге.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="/club-card/club-card.js"></script>
+</body>
+</html>
