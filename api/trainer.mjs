@@ -116,9 +116,16 @@ export default {
   async fetch(request) {
     if (request.method !== 'POST') return reply(405);
     if (request.headers.get('origin') !== new URL(request.url).origin) return reply(403);
-    if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return reply(415);
+    if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return reply(415);
     if (Number(request.headers.get('content-length')) > 24576) return reply(413);
-    const input = await request.json().catch(() => null);
+    let input = null;
+    try {
+      const body = await request.text();
+      if (body.length > 24576) return reply(413);
+      input = JSON.parse(body);
+    } catch {
+      input = null;
+    }
     if (!input || typeof input.action !== 'string') return reply(400);
     const token = request.headers.get('cookie')?.split(/;\s*/)
       .find(value => value.startsWith(cookie + '='))?.slice(cookie.length + 1);

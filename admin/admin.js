@@ -246,7 +246,7 @@ function renderDetail() {
   const contact = row.contact || owner(row)?.contact;
   const value = contact && normalizeContact(contact);
   const href = value?.startsWith('@') ? 'https://t.me/' + value.slice(1) : 'tel:' + value;
-  const link = value && !demo ? `<a href="${href}" target="_blank" rel="noopener">${escape(contact)}</a>` : escape(contact);
+  const link = value && !demo ? `<a href="${href}"${href.startsWith('https://') ? ' target="_blank" rel="noopener noreferrer"' : ''}>${escape(contact)}</a>` : escape(contact);
   $('#detail').innerHTML = `
     <button class="back" data-action="back">${icon('back')}К списку</button>
     <div class="detailTop">

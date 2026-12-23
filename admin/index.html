@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Кабинет тренера · Леонид Вакалов</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/fonts.css">
   <link rel="stylesheet" href="/admin/admin.css">
   <script type="module" src="/admin/admin.js"></script>
@@ -41,14 +42,14 @@
     <aside>
       <div data-brand></div>
       <nav aria-label="Кабинет тренера">
-        <button data-tab="bookings" data-icon="inbox">Заявки <span id="badge"></span></button>
-        <button data-tab="clients" data-icon="people">Клиенты</button>
-        <button data-tab="dogs" data-icon="paw">Собаки</button>
+        <button type="button" data-tab="bookings" data-icon="inbox">Заявки <span id="badge"></span></button>
+        <button type="button" data-tab="clients" data-icon="people">Клиенты</button>
+        <button type="button" data-tab="dogs" data-icon="paw">Собаки</button>
       </nav>
       <div class="portrait"></div>
       <div class="account">
         <span>Леонид Вакалов<small>Тренер</small></span>
-        <button class="icon" data-icon="exit" id="logout" title="Выйти" aria-label="Выйти"></button>
+        <button type="button" class="icon" data-icon="exit" id="logout" title="Выйти" aria-label="Выйти"></button>
       </div>
     </aside>
     <div class="desk">
@@ -56,14 +57,14 @@
         <h1 id="title"></h1>
         <span id="demo" hidden title="Данные сбросятся при перезагрузке">Демо</span>
         <time id="today"></time>
-        <button id="refresh" class="icon" title="Обновить" aria-label="Обновить" data-icon="refresh"></button>
+        <button type="button" id="refresh" class="icon" title="Обновить" aria-label="Обновить" data-icon="refresh"></button>
       </header>
       <div class="tools">
         <div id="filters" role="group" aria-label="Статус заявки"></div>
         <label class="search" data-icon="search">
           <input type="search" id="search" aria-label="Поиск" placeholder="Поиск">
         </label>
-        <button id="add" class="primary" hidden></button>
+        <button type="button" id="add" class="primary" hidden></button>
       </div>
       <div class="panels">
         <section id="list" aria-labelledby="title"></section>
