@@ -21,20 +21,24 @@ const STORAGE_KEYS = {
 };
 
 const GA4_RE = /^G-[A-Z0-9]+$/i;
-const META_PIXEL_RE = /^d{5,20}$/;
+const META_PIXEL_RE = /^\d{5,20}$/;
+const config = SITE_CONFIG.analytics || {};
+const ga4Id = String(config.ga4MeasurementId || config.ga4Id || '').trim();
+const metaPixelId = String(config.metaPixelId || '').trim();
+const enabled = GA4_RE.test(ga4Id) || META_PIXEL_RE.test(metaPixelId);
 
-function safeRead(storage, key) {
+function safeRead(storageName, key) {
   try {
-    const raw = storage.getItem(key);
+    const raw = window[storageName].getItem(key);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
 }
 
-function safeWrite(storage, key, value) {
+function safeWrite(storageName, key, value) {
   try {
-    storage.setItem(key, JSON.stringify(value));
+    window[storageName].setItem(key, JSON.stringify(value));
   } catch {
     // Ignore storage quota / private mode errors
   }
@@ -48,48 +52,47 @@ function captureUtm() {
   for (const key of UTM_KEYS) {
     const val = params.get(key);
     if (val && val.trim()) {
-      incoming[key] = val.trim();
+      incoming[key] = val.trim().slice(0, 200);
       hasIncomingUtm = true;
     }
   }
 
   const now = new Date().toISOString();
   const baseMeta = {
-    landing_page: window.location.pathname + window.location.search,
-    referrer: document.referrer || '',
+    landing_page: window.location.pathname,
     captured_at: now,
   };
 
-  let session = safeRead(window.sessionStorage, STORAGE_KEYS.session);
+  let session = safeRead('sessionStorage', STORAGE_KEYS.session);
   if (!session) {
     session = { ...baseMeta, ...incoming };
-    safeWrite(window.sessionStorage, STORAGE_KEYS.session, session);
+    safeWrite('sessionStorage', STORAGE_KEYS.session, session);
   } else if (hasIncomingUtm) {
     session = { ...session, ...incoming, captured_at: now };
-    safeWrite(window.sessionStorage, STORAGE_KEYS.session, session);
+    safeWrite('sessionStorage', STORAGE_KEYS.session, session);
   }
 
-  let firstTouch = safeRead(window.localStorage, STORAGE_KEYS.firstTouch);
+  let firstTouch = safeRead('localStorage', STORAGE_KEYS.firstTouch);
   if (!firstTouch) {
     firstTouch = { ...baseMeta, ...incoming };
-    safeWrite(window.localStorage, STORAGE_KEYS.firstTouch, firstTouch);
+    safeWrite('localStorage', STORAGE_KEYS.firstTouch, firstTouch);
   }
 
-  let lastTouch = safeRead(window.localStorage, STORAGE_KEYS.lastTouch);
+  let lastTouch = safeRead('localStorage', STORAGE_KEYS.lastTouch);
   if (hasIncomingUtm) {
     lastTouch = { ...baseMeta, ...incoming };
-    safeWrite(window.localStorage, STORAGE_KEYS.lastTouch, lastTouch);
+    safeWrite('localStorage', STORAGE_KEYS.lastTouch, lastTouch);
   } else if (!lastTouch) {
     lastTouch = { ...firstTouch };
-    safeWrite(window.localStorage, STORAGE_KEYS.lastTouch, lastTouch);
+    safeWrite('localStorage', STORAGE_KEYS.lastTouch, lastTouch);
   }
 
   return { session, firstTouch, lastTouch };
 }
 
 function getActiveUtmFields() {
-  const session = safeRead(window.sessionStorage, STORAGE_KEYS.session) || {};
-  const lastTouch = safeRead(window.localStorage, STORAGE_KEYS.lastTouch) || {};
+  const session = safeRead('sessionStorage', STORAGE_KEYS.session) || {};
+  const lastTouch = safeRead('localStorage', STORAGE_KEYS.lastTouch) || {};
   const out = {};
   for (const key of UTM_KEYS) {
     const val = session[key] || lastTouch[key];
@@ -99,9 +102,10 @@ function getActiveUtmFields() {
 }
 
 function getUtm() {
-  const session = safeRead(window.sessionStorage, STORAGE_KEYS.session) || null;
-  const firstTouch = safeRead(window.localStorage, STORAGE_KEYS.firstTouch) || null;
-  const lastTouch = safeRead(window.localStorage, STORAGE_KEYS.lastTouch) || null;
+  if (!enabled) return { session: null, firstTouch: null, lastTouch: null, current: {} };
+  const session = safeRead('sessionStorage', STORAGE_KEYS.session) || null;
+  const firstTouch = safeRead('localStorage', STORAGE_KEYS.firstTouch) || null;
+  const lastTouch = safeRead('localStorage', STORAGE_KEYS.lastTouch) || null;
   return {
     session,
     firstTouch,
@@ -115,9 +119,6 @@ function getUtm() {
 }
 
 function initAnalytics() {
-  const analytics = (SITE_CONFIG && SITE_CONFIG.analytics) || {};
-  const ga4Id = String(analytics.ga4MeasurementId || analytics.ga4Id || '').trim();
-  const metaPixelId = String(analytics.metaPixelId || '').trim();
 
   if (GA4_RE.test(ga4Id) && typeof window.gtag !== 'function') {
     const script = document.createElement('script');
@@ -156,14 +157,12 @@ function initAnalytics() {
 
 const FB_STANDARD_EVENTS = {
   generate_lead: 'Lead',
-  quiz_complete: 'Lead',
   cta_click: 'Contact',
-  messenger_click: 'Contact',
   select_service: 'ViewContent',
 };
 
 function trackEvent(eventName, params = {}) {
-  if (!eventName) return;
+  if (!enabled || !eventName) return;
   const payload = {
     lang: document.documentElement.lang || 'ru',
     ...getActiveUtmFields(),
@@ -207,21 +206,16 @@ function bindDelegatedListeners() {
     const href = link.getAttribute('href') || '';
     const channel = detectChannel(href);
     if (!channel) return;
-    trackEvent('cta_click', { channel, href });
-  });
-
-  document.addEventListener('submit', (event) => {
-    const form = event.target;
-    if (!form || form.tagName !== 'FORM') return;
-    if (form.id === 'quizSubmit' || form.classList.contains('quiz-submit') || form.hasAttribute('data-booking-form')) {
-      trackLead({ form_id: form.id || 'booking' });
-    }
+    // Messenger URLs can contain the customer's entire private inquiry.
+    trackEvent('cta_click', { channel });
   });
 }
 
-captureUtm();
-initAnalytics();
-bindDelegatedListeners();
+if (enabled) {
+  captureUtm();
+  initAnalytics();
+  bindDelegatedListeners();
+}
 
 window.LVTracking = Object.freeze({
   getUtm,

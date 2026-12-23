@@ -11,7 +11,7 @@ before(async () => {
 });
 after(async () => browser?.close());
 
-async function openPage(t, route, options = {}) {
+async function openPage(t, route, options = {}, beforeNavigation) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...options });
   const errors = [];
   t.after(async () => {
@@ -21,7 +21,8 @@ async function openPage(t, route, options = {}) {
   page.setDefaultTimeout(5000);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
-    if (message.type() === 'error') errors.push(message.text());
+    // Expected HTTP errors are exercised explicitly by API mocks below.
+    if (message.type() === 'error' && !(route === '/admin/' && /status of 401/.test(message.text()))) errors.push(message.text());
   });
   // Serve files from this checkout and keep every browser request local.
   await page.route('**/*', async request => {
@@ -37,10 +38,110 @@ async function openPage(t, route, options = {}) {
     errors.push(url.href);
     await request.abort();
   });
+  if (beforeNavigation) await beforeNavigation(page);
   await page.goto('http://localhost' + route);
   await page.evaluate(() => document.fonts.ready);
   return page;
 }
+
+test('Disabled analytics does not persist attribution; changing language preserves campaign parameters', async t => {
+  const page = await openPage(t, '/?lang=ru&utm_source=campaign#about');
+  assert.deepEqual(await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]
+    .filter(key => key.startsWith('lv_utm_'))), []);
+  await page.click('.header-controls [data-lang=en]');
+  const url = new URL(page.url());
+  assert.equal(url.pathname, '/en/');
+  assert.equal(url.searchParams.get('utm_source'), 'campaign');
+  assert.equal(url.searchParams.has('lang'), false);
+  assert.equal(url.hash, '#about');
+});
+
+test('Serbian metadata retains the complete quoted description', async t => {
+  const page = await openPage(t, '/sr/', { javaScriptEnabled: false });
+  const description = await page.locator('meta[name=description]').getAttribute('content');
+  assert.match(description, /konverzacijski klub.*mini-pansion/);
+});
+
+test('Trainer first login, password activation, session restore and logout', async t => {
+  let activated = false, authenticated = false;
+  const calls = [];
+  const page = await openPage(t, '/admin/', {}, async page => {
+    await page.route('**/api/trainer', async route => {
+      const input = route.request().postDataJSON();
+      calls.push(input.action);
+      if (input.action === 'login') {
+        if (!activated && input.password === 'temporary') {
+          if (!input.nextPassword) return route.fulfill({ json: { setup: true } });
+          assert.equal(input.nextPassword, 'new-secret-password');
+          activated = authenticated = true;
+          return route.fulfill({ json: { ok: true } });
+        }
+        return route.fulfill({ status: 401, json: {} });
+      }
+      if (input.action === 'logout') {
+        authenticated = false;
+        return route.fulfill({ json: {} });
+      }
+      if (input.action === 'load') return route.fulfill(authenticated
+        ? { json: { bookings: [], clients: [], dogs: [], expiresAt: Math.floor(Date.now() / 1000) + 60 } }
+        : { status: 401, json: {} });
+      throw new Error('Unexpected API request');
+    });
+  });
+  await page.fill('#password', 'temporary');
+  await page.click('#loginSubmit');
+  await page.locator('#setupFields').waitFor({ state: 'visible' });
+  await page.fill('#password', 'temporary');
+  await page.fill('#nextPassword', 'new-secret-password');
+  await page.fill('#confirmPassword', 'different-password');
+  await page.click('#loginSubmit');
+  assert.equal(calls.filter(action => action === 'login').length, 1);
+  await page.fill('#confirmPassword', 'new-secret-password');
+  await page.click('#loginSubmit');
+  await page.locator('#workspace').waitFor({ state: 'visible' });
+  await page.reload();
+  await page.locator('#workspace').waitFor({ state: 'visible' });
+  await checkWidths(page);
+  await Promise.all([page.waitForResponse(response => response.url().endsWith('/api/trainer') &&
+    response.request().postDataJSON().action === 'logout'), page.click('#logout')]);
+  await page.locator('#gate').waitFor({ state: 'visible' });
+  await page.reload();
+  await page.locator('#login').waitFor({ state: 'visible' });
+  assert.ok(await page.isHidden('#workspace'));
+});
+
+test('Trainer demo works on phones: browse, open, edit and return to the list', async t => {
+  const page = await openPage(t, '/admin/?demo', { viewport: { width: 390, height: 844 } });
+  assert.ok(await page.isVisible('#list'));
+  assert.ok(await page.isHidden('#detail'));
+  await page.locator('#list .row').first().click();
+  assert.ok(await page.isHidden('#list'));
+  assert.ok(await page.isVisible('#detail'));
+  assert.ok((await page.locator('aside').boundingBox()).height < 180, 'Mobile navigation should stay compact');
+  await page.fill('#notes', 'New note for local test');
+  await page.click('[data-action=save]');
+  assert.equal(await page.inputValue('#notes'), 'New note for local test');
+  await page.click('[data-action=back]');
+  assert.ok(await page.isVisible('#list'));
+  assert.ok(await page.isHidden('#detail'));
+  await page.click('[data-tab=clients]');
+  await page.click('#add');
+  await page.fill('#editForm [name=name]', 'Demo client');
+  await page.fill('#editForm [name=contact]', '@demo_client');
+  await page.click('#editForm button.primary');
+  assert.equal(await page.textContent('#detail h2'), 'Demo client');
+  await checkWidths(page);
+});
+
+test('Trainer inbox keeps keyboard focus when switching filters and opening a booking', async t => {
+  const page = await openPage(t, '/admin/?demo');
+  await page.locator('[data-filter=closed]').press('Enter');
+  assert.equal(await page.locator(':focus').getAttribute('data-filter'), 'closed');
+  await page.locator('#list .row').nth(1).press('Enter');
+  assert.equal(await page.locator(':focus').getAttribute('id'), 'detail');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator(':focus').getAttribute('id'), 'status');
+});
 
 async function checkWidths(page) {
   for (const width of [1440, 1121, 1024, 768, 390, 360, 320]) {
@@ -59,6 +160,10 @@ for (const [lang, route, channel] of [['ru', '/', 't.me'], ['en', '/en/', 'wa.me
       .filter(el => !el.textContent.trim()).map(el => el.dataset.i18n)), []);
     assert.equal(await page.locator('.price-card').count(), 4);
     assert.equal(await page.locator('.insta-card').count(), 16);
+    const heroPrices = await page.locator('#heroFunnels [data-funnel-price]').allTextContents();
+    assert.equal(heroPrices.length, 3);
+    assert.ok(heroPrices.every(text => /RSD\s*\/\s*\S/.test(text)));
+    assert.doesNotMatch(await page.locator('#heroFunnels').innerText(), /undefined/);
     const images = await page.evaluate(() => Promise.all([...document.images].map(async img => {
       img.loading = 'eager';
       await img.decode();
@@ -79,6 +184,8 @@ test('High-density display loads the large hero and the first screen works witho
   assert.match(await page.locator('.hero-photo-frame img').evaluate(img => img.currentSrc), /enhanced\.avif$/);
   assert.equal(await page.locator('.hero-copy').evaluate(el => getComputedStyle(el).opacity), '1');
   assert.match(await page.textContent('.hero-subtitle'), /dog/i);
+  assert.ok(await page.locator('#booking .fallback-actions > a').isVisible());
+  assert.ok(await page.locator('.header-controls').isHidden());
 });
 
 test('Language follows direct links, switches and navigation to the card', async t => {
@@ -99,6 +206,10 @@ test('Language follows direct links, switches and navigation to the card', async
 
 test('Services, filters, schedule, FAQ, discount and persisted currency', async t => {
   const page = await openPage(t, '/');
+  await page.click('[data-jump-service=hotel]');
+  assert.equal(await page.locator(':focus').getAttribute('data-service-tab'), 'hotel');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator(':focus').getAttribute('data-service-tab'), 'mobile');
   for (const [id, file] of [['groups', 'plyusha'], ['hotel', 'mini-hotel'], ['mobile', 'shepherd']]) {
     await page.click(`[data-service-tab="${id}"]`);
     assert.equal(await page.getAttribute('#serviceTabs [aria-selected=true]', 'data-service-tab'), id);
@@ -119,9 +230,13 @@ test('Services, filters, schedule, FAQ, discount and persisted currency', async 
   assert.equal(await page.locator('.faq-answer:visible').count(), 1);
   await page.click('[data-faq-idx="1"]');
   assert.equal(await page.locator('.faq-answer:visible').count(), 0);
-  await page.click('#clubDiscountToggle');
+  await page.selectOption('#pricingHotelTier [data-hotel-tier]', 'second');
+  assert.match(await page.textContent('.price-card:last-child .price-main'), /1\s900 RSD/);
+  assert.equal(await page.inputValue('#hotelCalendarCard [data-hotel-tier]'), 'second');
+  await page.selectOption('#pricingHotelTier [data-hotel-tier]', 'repeat');
   assert.match(await page.textContent('.price-card:last-child .price-main'), /1\s800 RSD/);
   await page.click('#pricing [data-currency=EUR]');
+  assert.ok((await page.locator('#heroFunnels [data-funnel-price]').allTextContents()).every(text => text.includes('€')));
   assert.match(await page.textContent('#servicePriceNote'), /26 €/);
   assert.match(await page.textContent('.price-card:last-child .price-main'), /15 €/);
   assert.equal(await page.locator('[data-currency=EUR].is-active').count(), 3);
@@ -162,6 +277,10 @@ test('Booking keeps user input and generates the same message for each messenger
 
 test('Only explicit submission sends contact data, retries use one ID', async t => {
   const page = await openPage(t, '/en/', { viewport: { width: 360, height: 800 } });
+  await page.evaluate(() => {
+    window.testEvents = [];
+    window.LVTracking = { trackEvent: (name, payload) => window.testEvents.push({ name, payload }) };
+  });
   const requests = [];
   await page.route('**/api/booking', async route => {
     requests.push(route.request().postDataJSON());
@@ -179,12 +298,16 @@ test('Only explicit submission sends contact data, retries use one ID', async t 
   assert.ok(!(await page.textContent('#quizMsgPreview')).includes('@test_booking'));
   await send.click();
   await status.filter({ hasText: 'could not confirm' }).waitFor();
+  assert.equal(await page.evaluate(() => window.testEvents.filter(e => e.name === 'generate_lead').length), 0);
   assert.equal(await page.locator('[data-msg-channel]').count(), 3);
   await send.click();
   await status.filter({ hasText: 'Inquiry received' }).waitFor();
   assert.equal(requests.length, 2);
   assert.deepEqual(requests[0], requests[1]);
   assert.equal(requests[0].contact, '@test_booking');
+  const leads = await page.evaluate(() => window.testEvents.filter(e => e.name === 'generate_lead'));
+  assert.equal(leads.length, 1);
+  assert.deepEqual(Object.keys(leads[0].payload).sort(), ['lang', 'location', 'service']);
   assert.ok(await send.isDisabled());
   await page.click('#quizBackBtn');
   await page.click('#quizNextBtn');
@@ -234,6 +357,30 @@ test('Mobile club card switches languages, changes QR and exports all PNGs', asy
   }
 });
 
+test('Printed loyalty card uses changed tariffs and discounts rather than stale hard-coded prices', async t => {
+  const configSource = await fs.readFile(path.join(__dirname, '..', 'config.js'), 'utf8');
+  const changed = configSource.replace('hotelDay: 2000', 'hotelDay: 2500')
+    .replace('hotelDiscounts: { second: 5, repeat: 10 }', 'hotelDiscounts: { second: 6, repeat: 12 }');
+  const page = await openPage(t, '/club-card/?lang=en', {}, async page => {
+    await page.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: changed }));
+    await page.addInitScript(() => {
+      window.drawnCardText = [];
+      const original = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
+        window.drawnCardText.push(String(text));
+        return original.call(this, text, ...args);
+      };
+    });
+  });
+  await page.waitForFunction(() => window.drawnCardText.some(text => text.includes('2,200 RSD')));
+  const rendered = (await page.evaluate(() => window.drawnCardText)).join(' ');
+  assert.match(await page.textContent('#studioTitle'), /6% \/ 12%/);
+  assert.match(rendered, /2,500 RSD/);
+  assert.match(rendered, /2,350 RSD/);
+  assert.match(rendered, /2,200 RSD/);
+  assert.match(rendered, /−12%/);
+});
+
 test('Boarding calendar selects dates, calculates nights/cost and syncs to booking & messengers (RU/SR/EN)', async t => {
   for (const [lang, route, nightsText, fieldLabel] of [
     ['ru', '/', '5 ночей', 'Даты передержки'],
@@ -254,6 +401,9 @@ test('Boarding calendar selects dates, calculates nights/cost and syncs to booki
     const summaryText = await page.textContent('#hotelCalendarCard .cal-summary');
     assert.ok(summaryText.includes(nightsText), `Expected "${nightsText}" in ${lang} summary: ${summaryText}`);
     assert.match(summaryText, /10[\s.,]000 RSD/);
+    await page.selectOption('#hotelCalendarCard [data-hotel-tier]', 'second');
+    assert.match(await page.textContent('#hotelCalendarCard .cal-summary'), /9[\s.,]500 RSD/);
+    assert.equal(await page.inputValue('#pricingHotelTier [data-hotel-tier]'), 'second');
 
     // Check responsive overflow at 320px and 1440px on hotel calendar
     for (const width of [320, 1440]) {
@@ -267,6 +417,9 @@ test('Boarding calendar selects dates, calculates nights/cost and syncs to booki
     await page.locator('[data-quiz-opt]').last().click(); // step 2 -> step 3
     // Quiz calendar should be visible on step 3 with the same selected dates
     assert.ok(await page.isVisible('#quizCalendarWrap'));
+    assert.equal(await page.inputValue('#quizCalendarWrap [data-hotel-tier]'), 'second');
+    await page.selectOption('#quizCalendarWrap [data-hotel-tier]', 'repeat');
+    assert.match(await page.textContent('#quizCalendarWrap .cal-summary'), /9[\s.,]000 RSD/);
     assert.equal(await page.locator('#quizCalendarWrap [data-cal-date].is-start').getAttribute('data-cal-date'), iso10);
     assert.equal(await page.locator('#quizCalendarWrap [data-cal-date].is-end').getAttribute('data-cal-date'), iso15);
 
@@ -282,10 +435,97 @@ test('Boarding calendar selects dates, calculates nights/cost and syncs to booki
     const preview = await page.textContent('#quizMsgPreview');
     assert.ok(preview.includes(fieldLabel), `Expected "${fieldLabel}" in ${lang} preview`);
     assert.ok(preview.includes(nightsText), `Expected "${nightsText}" in ${lang} preview`);
+    assert.match(preview, /9[\s.,]000 RSD/);
     const links = await page.locator('[data-msg-channel]').evaluateAll(nodes => nodes.map(a => a.href));
     assert.equal(links.length, 3);
     for (const href of links) {
       assert.equal(new URL(href).searchParams.get('text'), preview);
     }
+    if (lang === 'en') {
+      await page.fill('#quizNameInput', 'Test');
+      await page.fill('#quizContact', '@test_booking');
+      await page.fill('#quizNoteInput', 'n'.repeat(1000));
+      await page.click('#quizSubmit button');
+      assert.match(await page.textContent('#quizSubmit [role=status]'), /Shorten your note/);
+    }
   }
+});
+
+test('Gallery and menu controls fit short screens and return keyboard focus', async t => {
+  const page = await openPage(t, '/en/', {
+    viewport: { width: 800, height: 360 },
+    reducedMotion: 'reduce',
+  });
+  const menu = page.locator('#mobileMenuToggle');
+  await menu.click();
+  const drawer = page.locator('#mobileDrawer');
+  assert.ok(await drawer.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1));
+  await page.keyboard.press('Escape');
+  assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+  assert.equal(await page.locator(':focus').getAttribute('id'), 'mobileMenuToggle');
+  await menu.click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await drawer.waitFor({ state: 'hidden' });
+  await page.route('**/*.mp4', route => route.fulfill({ contentType: 'video/mp4', body: 'invalid video' }));
+  for (const [width, height] of [[320, 568], [800, 360]]) {
+    await page.setViewportSize({ width, height });
+    await page.click('#watchSession');
+    await page.locator('.viewer-fallback').waitFor();
+    assert.match(await page.getAttribute('#viewerLink', 'href'), /^https:\/\//);
+    const controls = page.locator('#mediaViewer :is(#viewerClose, #viewerPrev, #viewerNext, #viewerLink)');
+    assert.equal(await controls.count(), 4);
+    assert.ok(await controls.evaluateAll(items => items.every(el => {
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      return left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight;
+    })));
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator(':focus').getAttribute('id'), 'watchSession');
+  }
+});
+
+test('Changing the language preserves a draft and omits boarding dates for other services', async t => {
+  const page = await openPage(t, '/en/');
+  const submissions = [];
+  await page.route('**/api/booking', async route => {
+    submissions.push(route.request().postDataJSON());
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.click('#hotelCalendarCard [data-cal-nav="1"]');
+  const dates = page.locator('#hotelCalendarCard [data-cal-date]:not([disabled])');
+  await dates.nth(1).press('Enter');
+  assert.ok(await dates.nth(1).evaluate(el => el === document.activeElement));
+  await dates.nth(3).click();
+  await page.setViewportSize({ width: 320, height: 568 });
+  const clearDates = page.locator('#hotelCalendarCard [data-cal-clear]');
+  await clearDates.scrollIntoViewIfNeeded();
+  await clearDates.press('Enter');
+  await page.waitForFunction(() => {
+    const active = document.activeElement;
+    const { top, bottom } = active.getBoundingClientRect();
+    return active.matches('#hotelCalendarCard [data-cal-date]') &&
+      top >= document.querySelector('.site-header').getBoundingClientRect().bottom && bottom <= innerHeight;
+  });
+  await dates.nth(1).click();
+  await dates.nth(3).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.click('[data-price-cta=mobile]');
+  await page.locator('[data-quiz-opt]').first().click();
+  await page.fill('#quizDogInput', 'Dog test');
+  await page.locator('[data-task-chip]').first().click();
+  await page.click('#quizNextBtn');
+  await page.fill('#quizNameInput', 'Draft test');
+  await page.fill('#quizNoteInput', 'Note test');
+  await page.fill('#quizContact', '@test_booking');
+  await page.click('.header-controls [data-lang=sr]');
+  assert.equal(await page.inputValue('#quizNameInput'), 'Draft test');
+  assert.equal(await page.inputValue('#quizContact'), '@test_booking');
+  assert.match(await page.textContent('#quizMsgPreview'), /Dog test/);
+  assert.doesNotMatch(await page.textContent('#quizMsgPreview'), /Datumi pansiona/);
+  await page.click('#quizSubmit button');
+  await page.waitForFunction(() => document.querySelector('#quizSubmit button').disabled);
+  assert.equal(submissions.length, 1);
+  assert.equal(submissions[0].note, 'Note test');
+  assert.equal(submissions[0].tasks.length, 1);
+  assert.equal(submissions[0].lang, 'sr');
 });

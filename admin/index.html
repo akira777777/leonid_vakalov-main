@@ -25,14 +25,20 @@
   <section id="gate">
     <div class="cover"><div data-brand></div></div>
     <form id="login">
-      <span class="eyebrow">Leonid Vakalov</span>
       <h1>Кабинет тренера</h1>
       <label for="password">Пароль</label>
       <div class="password">
-        <input id="password" type="password" autocomplete="current-password" maxlength="256" required>
+        <input id="password" type="password" autocomplete="current-password" maxlength="128" required>
         <button type="button" class="icon" id="reveal" aria-label="Показать пароль" aria-pressed="false" data-icon="eye"></button>
       </div>
-      <button class="primary" data-icon="enter">Войти</button>
+      <div id="setupFields" hidden>
+        <p>Первый вход. Повторите временный пароль и придумайте новый (не менее 12 символов).</p>
+        <label for="nextPassword">Новый пароль</label>
+        <input id="nextPassword" type="password" autocomplete="new-password" minlength="12" maxlength="72" disabled>
+        <label for="confirmPassword">Повторите новый пароль</label>
+        <input id="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="72" disabled>
+      </div>
+      <button class="primary" id="loginSubmit" data-icon="enter"><span>Войти</span></button>
       <p role="alert" id="loginError"></p>
       <a href="?demo" id="preview" hidden>Открыть демоверсию</a>
       <noscript>Для работы кабинета включите JavaScript.</noscript>

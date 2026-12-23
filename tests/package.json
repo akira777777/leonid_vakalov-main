@@ -2,7 +2,7 @@
   "name": "leonid-vakalov-site-tests",
   "private": true,
   "scripts": {
-    "check": "node --test sync.test.mjs booking.test.cjs",
+    "check": "node --test sync.test.mjs booking.test.cjs trainer.test.mjs notify.test.mjs",
     "test": "npm run check && node --test site.test.cjs"
   },
   "devDependencies": {

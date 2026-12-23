@@ -1,4 +1,5 @@
 import { SITE_CONFIG } from '/config.js';
+import { renderTariffCopy, hotelDiscount } from '/pricing.js';
 import { QR_MATRICES } from '/club-card/qr-matrices.js';
 
 const QR_SHORT_LABELS = Object.fromEntries(
@@ -6,13 +7,15 @@ const QR_SHORT_LABELS = Object.fromEntries(
     id, url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''),
   ]),
 );
+const COMBINED_PNG_PADDING = 48;
 
-const COPY = {
+const COPY_TEMPLATES = {
   ru: {
     backToSite: '← На сайт',
-    eyebrow: 'CR80 · 85.6 × 54 мм · 300 DPI · Реальный QR-код',
-    title: 'Клубная карта мини-гостиницы (−5% / −10%)',
-    lead: 'Накопительная карта постоянного гостя — действует только на проживание в мини-гостинице (на дрессировку не распространяется): повторный (2-й) визит — скидка 5%, с 3-го визита — 10% макс.',
+    language: 'Язык карты',
+    preview: 'Предпросмотр клубной карты',
+    title: 'Клубная карта мини-гостиницы (−{discount:second} / −{discount:repeat})',
+    lead: 'Скидка действует на проживание в мини-гостинице. При втором визите скидка {discount:second}, с третьего визита — {discount:repeat}.',
     frontLabel: 'Лицевая сторона',
     backLabel: 'Оборотная сторона с QR-кодом',
     settingsHeading: 'Настройка карты',
@@ -28,30 +31,31 @@ const COPY = {
     dogLabel: 'Кличка собаки (необязательно)',
     dogPlaceholder: 'Например: Тай или Плюша',
     cardNoLabel: 'Номер карты',
-    downloadBoth: 'Скачать обе стороны (PNG · 300 DPI)',
-    downloadFront: 'Лицевая PNG',
-    downloadBack: 'Оборот PNG',
-    printCard: 'Распечатать в размере 85.6 × 54 мм',
-    hint: 'QR-код сгенерирован с повышенной коррекцией ошибок (уровень Q) — уверенно сканируется камерой смартфона даже при печати на пластике или плотной бумаге.',
+    downloadBoth: 'Скачать обе стороны',
+    downloadFront: 'Лицевая · PNG',
+    downloadBack: 'Оборот · PNG',
+    printCard: 'Распечатать 85,6 × 54 мм',
+    hint: 'При печати выберите масштаб 100%, чтобы сохранить размер карты.',
     card: {
       cityLine: 'БЕЛГРАД · НОВИ-САД · СЕРБИЯ',
-      badge: 'HOTEL CARD',
+      badge: 'КАРТА ГОСТЯ',
+      cardId: 'НОМЕР КАРТЫ',
       discountPrefix: 'ДО',
       discountTitle: 'НА МИНИ-ГОСТИНИЦУ',
       servicesLine: 'Карта постоянного гостя',
       stamps: [
-        { step: '1-Й ВИЗИТ', val: '2 000 RSD' },
-        { step: '2-Й ВИЗИТ', val: '−5%' },
-        { step: '3-Й+ ВИЗИТ', val: '−10% MAX' },
+        { step: '1-Й ВИЗИТ', val: '{tariff:hotelDay}' },
+        { step: '2-Й ВИЗИТ', val: '−{discount:second}' },
+        { step: '3-Й+ ВИЗИТ', val: '−{discount:repeat}' },
       ],
       defaultMember: 'ПОСТОЯННЫЙ ГОСТЬ',
       memberCaption: 'ВЛАДЕЛЕЦ КАРТЫ',
       backTitle: 'Карта гостя мини-гостиницы',
       backSub: 'Накопительная скидка только на проживание:',
       perks: [
-        '1-й визит — базовая ставка 2 000 RSD / сутки',
-        '2-й визит (повторный) — скидка 5% (1 900 RSD / сут.)',
-        '3-й и последующие визиты — 10% max (1 800 RSD / сут.)',
+        '1-й визит — базовая ставка {tariff:hotelDay} / сутки',
+        '2-й визит (повторный) — скидка {discount:second} ({tariff:hotelSecond} / сут.)',
+        '3-й и последующие визиты — скидка {discount:repeat} ({tariff:hotelRepeat} / сут.)',
         'Только на проживание в гостинице (на дрессировку не действует)',
       ],
       scanCaption: 'НАВЕДИТЕ КАМЕРУ',
@@ -59,9 +63,10 @@ const COPY = {
   },
   sr: {
     backToSite: '← Nazad na sajt',
-    eyebrow: 'CR80 · 85.6 × 54 mm · 300 DPI · Pravi QR kod',
-    title: 'Klubska kartica mini-pansiona (−5% / −10%)',
-    lead: 'Kartica lojalnosti za stalne goste mini-pansiona: 2. boravak — popust 5%, od 3. boravka — maksimalni popust 10%. Spremna za slanje klijentima i za štampu 85.6 × 54 mm.',
+    language: 'Jezik kartice',
+    preview: 'Pregled klupske kartice',
+    title: 'Klubska kartica mini-pansiona (−{discount:second} / −{discount:repeat})',
+    lead: 'Popust važi za boravak u mini-pansionu. Drugi boravak donosi {discount:second} popusta, a od trećeg boravka popust iznosi {discount:repeat}.',
     frontLabel: 'Prednja strana',
     backLabel: 'Poleđina sa QR kodom',
     settingsHeading: 'Podešavanje kartice',
@@ -77,30 +82,31 @@ const COPY = {
     dogLabel: 'Ime psa (opciono)',
     dogPlaceholder: 'Npr. Taj ili Pljuša',
     cardNoLabel: 'Broj kartice',
-    downloadBoth: 'Preuzmi obe strane (PNG · 300 DPI)',
-    downloadFront: 'Prednja PNG',
-    downloadBack: 'Poleđina PNG',
-    printCard: 'Štampaj u formatu 85.6 × 54 mm',
-    hint: 'QR kod koristi visok nivo korekcije grešaka (Q) i pouzdano se skenira na plastičnim i papirnim karticama.',
+    downloadBoth: 'Preuzmi obe strane',
+    downloadFront: 'Prednja · PNG',
+    downloadBack: 'Poleđina · PNG',
+    printCard: 'Štampaj 85,6 × 54 mm',
+    hint: 'Pri štampanju izaberi razmeru od 100% da bi kartica zadržala dimenzije.',
     card: {
       cityLine: 'BEOGRAD · NOVI SAD · SRBIJA',
-      badge: 'HOTEL CARD',
+      badge: 'KARTICA GOSTA',
+      cardId: 'BROJ KARTICE',
       discountPrefix: 'DO',
       discountTitle: 'ZA MINI-PANSION',
       servicesLine: 'Kartica stalnog gosta',
       stamps: [
-        { step: '1. BORAVAK', val: '2.000 RSD' },
-        { step: '2. BORAVAK', val: '−5%' },
-        { step: '3.+ BORAVAK', val: '−10% MAX' },
+        { step: '1. BORAVAK', val: '{tariff:hotelDay}' },
+        { step: '2. BORAVAK', val: '−{discount:second}' },
+        { step: '3.+ BORAVAK', val: '−{discount:repeat}' },
       ],
       defaultMember: 'STALNI GOST',
       memberCaption: 'VLASNIK KARTICE',
       backTitle: 'Kartica gosta mini-pansiona',
       backSub: 'Popust važi isključivo za boravak u pansionu:',
       perks: [
-        '1. boravak — osnovna cena 2.000 RSD / dan',
-        '2. boravak (ponovni) — popust 5% (1.900 RSD / dan)',
-        '3. i svaki sledeći boravak — 10% max (1.800 RSD / dan)',
+        '1. boravak — osnovna cena {tariff:hotelDay} / dan',
+        '2. boravak (ponovni) — popust {discount:second} ({tariff:hotelSecond} / dan)',
+        '3. i svaki sledeći boravak — popust {discount:repeat} ({tariff:hotelRepeat} / dan)',
         'Samo za boravak u pansionu (ne važi za dresuru)',
       ],
       scanCaption: 'SKENIRAJ KAMEROM',
@@ -108,9 +114,10 @@ const COPY = {
   },
   en: {
     backToSite: '← Back to site',
-    eyebrow: 'CR80 · 85.6 × 54 mm · 300 DPI · Real QR Code',
-    title: 'Mini-Hotel Club Card (5% / 10% Off)',
-    lead: 'Repeat-stay loyalty card exclusively for the mini-hotel: 2nd stay gets 5% off, 3rd stay and beyond gets the maximum 10% off. Ready for digital sharing or CR80 85.6 × 54 mm printing.',
+    language: 'Card language',
+    preview: 'Club card preview',
+    title: 'Mini-Hotel Club Card ({discount:second} / {discount:repeat} Off)',
+    lead: 'Get {discount:second} off your second stay at the mini-hotel and {discount:repeat} off every stay from your third.',
     frontLabel: 'Front Side',
     backLabel: 'Back Side with QR Code',
     settingsHeading: 'Card Settings',
@@ -126,36 +133,39 @@ const COPY = {
     dogLabel: 'Dog Name (optional)',
     dogPlaceholder: 'e.g. Tai or Plyusha',
     cardNoLabel: 'Card Number',
-    downloadBoth: 'Download Both Sides (PNG · 300 DPI)',
-    downloadFront: 'Front PNG',
-    downloadBack: 'Back PNG',
+    downloadBoth: 'Download both sides',
+    downloadFront: 'Front · PNG',
+    downloadBack: 'Back · PNG',
     printCard: 'Print at 85.6 × 54 mm',
-    hint: 'QR code is encoded with Level-Q error correction for instant smartphone scanning in both digital and printed formats.',
+    hint: 'Set the print scale to 100% to keep the card at its intended size.',
     card: {
       cityLine: 'BELGRADE · NOVI SAD · SERBIA',
-      badge: 'HOTEL CARD',
+      badge: 'GUEST CARD',
+      cardId: 'CARD ID',
       discountPrefix: 'UP TO',
       discountTitle: 'MINI-HOTEL STAY',
       servicesLine: 'Repeat Guest Loyalty Card',
       stamps: [
-        { step: '1ST STAY', val: '2,000 RSD' },
-        { step: '2ND STAY', val: '−5%' },
-        { step: '3RD+ STAY', val: '−10% MAX' },
+        { step: '1ST STAY', val: '{tariff:hotelDay}' },
+        { step: '2ND STAY', val: '−{discount:second}' },
+        { step: '3RD+ STAY', val: '−{discount:repeat}' },
       ],
       defaultMember: 'RETURNING GUEST',
       memberCaption: 'CARDHOLDER',
       backTitle: 'Mini-Hotel Loyalty Card',
       backSub: 'Repeat-stay discount for mini-hotel boarding only:',
       perks: [
-        '1st stay — standard rate 2,000 RSD / day',
-        '2nd stay — 5% off (1,900 RSD / day)',
-        '3rd stay & beyond — 10% max off (1,800 RSD / day)',
+        '1st stay — standard rate {tariff:hotelDay} / day',
+        '2nd stay — {discount:second} off ({tariff:hotelSecond} / day)',
+        '3rd stay & beyond — {discount:repeat} off ({tariff:hotelRepeat} / day)',
         'Mini-hotel boarding only (does not apply to training)',
       ],
       scanCaption: 'SCAN WITH CAMERA',
     },
   },
 };
+
+const COPY = Object.fromEntries(Object.entries(COPY_TEMPLATES).map(([lang, copy]) => [lang, renderTariffCopy(copy, lang)]));
 
 const urlLang = new URLSearchParams(location.search).get('lang');
 const state = {
@@ -280,7 +290,7 @@ function drawFront(canvas) {
   foil.addColorStop(1, '#C56B45');
   ctx.fillStyle = foil;
   ctx.font = '700 132px "Manrope", sans-serif';
-  ctx.fillText('−10%', 64, 336);
+  ctx.fillText(`−${hotelDiscount('repeat')}%`, 64, 336, 350);
 
   // Vertical hairline divider
   ctx.strokeStyle = 'rgba(246, 243, 236, 0.22)';
@@ -346,7 +356,7 @@ function drawFront(canvas) {
   ctx.textAlign = 'right';
   ctx.fillStyle = 'rgba(246, 243, 236, 0.5)';
   ctx.font = '500 13px "JetBrains Mono", monospace';
-  ctx.fillText('CARD ID', W - 68, 520);
+  ctx.fillText(c.cardId, W - 68, 520);
 
   ctx.fillStyle = '#F0B092';
   ctx.font = '500 26px "JetBrains Mono", monospace';
@@ -470,9 +480,15 @@ function drawBack(canvas) {
 function renderUI() {
   const t = COPY[state.lang];
   document.documentElement.lang = state.lang;
-  document.getElementById('backToSiteBtn').textContent = t.backToSite;
-  document.getElementById('backToSiteBtn').href = state.lang === 'ru' ? '/' : `/${state.lang}/`;
-  document.getElementById('studioEyebrow').textContent = t.eyebrow;
+  document.title = `${t.title} · ${SITE_CONFIG.brandName}`;
+  document.querySelector('meta[name="description"]').content = t.lead;
+  const homePath = state.lang === 'ru' ? '/' : `/${state.lang}/`;
+  const backToSite = document.getElementById('backToSiteBtn');
+  backToSite.textContent = t.backToSite;
+  backToSite.href = homePath;
+  document.getElementById('cardBrandLink').href = homePath;
+  document.getElementById('cardLanguages').setAttribute('aria-label', t.language);
+  document.getElementById('cardPreview').setAttribute('aria-label', t.preview);
   document.getElementById('studioTitle').textContent = t.title;
   document.getElementById('studioLead').textContent = t.lead;
   document.getElementById('frontLabel').textContent = t.frontLabel;
@@ -484,14 +500,16 @@ function renderUI() {
   document.getElementById('dogLabel').textContent = t.dogLabel;
   document.getElementById('dogInput').placeholder = t.dogPlaceholder;
   document.getElementById('cardNoLabel').textContent = t.cardNoLabel;
-  document.getElementById('downloadBothBtn').textContent = t.downloadBoth;
+  document.getElementById('downloadBothLabel').textContent = t.downloadBoth;
   document.getElementById('downloadFrontBtn').textContent = t.downloadFront;
   document.getElementById('downloadBackBtn').textContent = t.downloadBack;
   document.getElementById('printCardBtn').textContent = t.printCard;
   document.getElementById('studioHint').textContent = t.hint;
 
   document.querySelectorAll('[data-card-lang]').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.cardLang === state.lang);
+    const active = btn.dataset.cardLang === state.lang;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
   });
   document.querySelectorAll('[data-qr]').forEach((btn) => {
     btn.textContent = t.qrTargets[btn.dataset.qr];
@@ -503,7 +521,9 @@ function renderUI() {
 function renderQr() {
   document.getElementById('activeQrUrlBadge').textContent = QR_SHORT_LABELS[state.qrTarget];
   document.querySelectorAll('[data-qr]').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.qr === state.qrTarget);
+    const active = btn.dataset.qr === state.qrTarget;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
   });
 
   drawBack(document.getElementById('backCanvas'));
@@ -521,13 +541,21 @@ function downloadCanvas(canvas, filename) {
   }, 'image/png');
 }
 
+function combinedPngSize(front, back) {
+  return {
+    width: Math.max(front.width, back.width) + COMBINED_PNG_PADDING * 2,
+    height: front.height + back.height + COMBINED_PNG_PADDING * 3,
+  };
+}
+
 function downloadCombined() {
   const front = document.getElementById('frontCanvas');
   const back = document.getElementById('backCanvas');
-  const pad = 48;
+  const pad = COMBINED_PNG_PADDING;
+  const size = combinedPngSize(front, back);
   const combined = document.createElement('canvas');
-  combined.width = front.width + pad * 2;
-  combined.height = front.height * 2 + pad * 3;
+  combined.width = size.width;
+  combined.height = size.height;
   const ctx = combined.getContext('2d');
   ctx.fillStyle = '#EDE7DA';
   ctx.fillRect(0, 0, combined.width, combined.height);
@@ -594,3 +622,10 @@ document.fonts?.addEventListener('loadingdone', () => {
 });
 bindEvents();
 renderUI();
+const front = document.getElementById('frontCanvas');
+const back = document.getElementById('backCanvas');
+const combinedSize = combinedPngSize(front, back);
+document.getElementById('frontPngSize').textContent = `${front.width} × ${front.height} px`;
+document.getElementById('combinedPngSize').textContent = `PNG · ${combinedSize.width} × ${combinedSize.height} px`;
+document.getElementById('cardLanguages').hidden = false;
+document.querySelector('.studio-layout').hidden = false;

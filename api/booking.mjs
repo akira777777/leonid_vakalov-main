@@ -1,12 +1,17 @@
 import { TRANSLATIONS } from '../i18n.js';
-import { normalizeContact } from '../booking.js';
+import { normalizeContact, QUIZ_SERVICE_KEYS } from '../booking.js';
+import { readJson, RequestFailure } from '../lib/request.mjs';
 
 function validate(data) {
-  if (!data || !Object.hasOwn(TRANSLATIONS, data.lang) || typeof data.lang !== 'string') return;
+  if (!data || typeof data.lang !== 'string' || !Object.hasOwn(TRANSLATIONS, data.lang)) return;
   const steps = TRANSLATIONS[data.lang].quiz.steps;
   if (typeof data.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.id)) return;
-  if (!steps[0].options.some(o => o.value === data.service) ||
-      !steps[1].options.some(o => o.value === data.location)) return;
+  // Stable service IDs survive a price update while a customer has the old page open.
+  // Never trust a client-supplied label or price when the ID is present.
+  const service = data.serviceKey === undefined
+    ? steps[0].options.find(o => o.value === data.service)?.value
+    : steps[0].options[QUIZ_SERVICE_KEYS.indexOf(data.serviceKey)]?.value;
+  if (!service || !steps[1].options.some(o => o.value === data.location)) return;
   if (!Array.isArray(data.tasks) || data.tasks.length > steps[2].tasks.length ||
       data.tasks.some(task => !steps[2].tasks.includes(task))) return;
   const fields = {};
@@ -18,7 +23,7 @@ function validate(data) {
   fields.contact = normalizeContact(fields.contact);
   if (!fields.contact || !fields.name) return;
   return {
-    id: data.id, lang: data.lang, service: data.service, location: data.location,
+    id: data.id, lang: data.lang, service, location: data.location,
     tasks: [...new Set(data.tasks)], ...fields,
   };
 }
@@ -33,15 +38,11 @@ export default {
   async fetch(request) {
     if (request.method !== 'POST') return reply(405);
     if (request.headers.get('origin') !== new URL(request.url).origin) return reply(403);
-    if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return reply(415);
-    if (Number(request.headers.get('content-length')) > 16384) return reply(413);
     let payload;
     try {
-      const body = await request.text();
-      if (body.length > 16384) return reply(413);
-      payload = validate(JSON.parse(body));
-    } catch {
-      return reply(400);
+      payload = validate(await readJson(request, 16384));
+    } catch (error) {
+      return reply(error instanceof RequestFailure ? error.status : 400);
     }
     if (!payload) return reply(400);
 

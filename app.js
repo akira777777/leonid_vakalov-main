@@ -6,13 +6,16 @@ import {
   buildMessengerLink,
 } from './config.js';
 import { TRANSLATIONS } from './i18n.js';
-import { normalizeContact } from './booking.js';
+import { normalizeContact, QUIZ_SERVICE_KEYS } from './booking.js';
+import { HOTEL_TIERS, hotelRate, hotelDiscount } from './pricing.js';
 
 const SERVICE_IMAGES = {
   mobile: '/assets/real/shepherd-park.jpg',
   groups: '/assets/real/plyusha-frisbee-enhanced.jpg',
   hotel: '/assets/mini-hotel.jpg',
 };
+
+const SERVICE_PRICE_KEYS = { mobile: 'singleSession', groups: 'groupSingle', hotel: 'hotelDay' };
 
 // Only bundled photos have AVIF variants. Custom posts can use any image URL.
 const PHOTO_WIDTHS = {
@@ -45,7 +48,6 @@ const MESSENGER_SHORT = {
   viber: 'Viber',
 };
 
-document.documentElement.classList.add('js');
 
 function safeStorageGet(key) {
   try {
@@ -80,29 +82,19 @@ function applyMessengerLink(el, channel, text) {
 
 const state = {
   lang: detectInitialLang(),
-  currency: safeStorageGet('terrak9_currency') || 'RSD',
-  clubDiscount: false,
+  currency: safeStorageGet('terrak9_currency') === 'EUR' ? 'EUR' : 'RSD',
+  hotelTier: 'first',
   activeService: 'mobile',
   activeInstaFilter: 'all',
   activeScheduleIdx: 0,
   quizStep: 0,
   replyContact: '',
-  submission: null,
+  submissions: new Map(),
   calendarView: {
     year: new Date().getFullYear(),
     month: new Date().getMonth(),
   },
-  quizData: {
-    service: '',
-    serviceKey: '',
-    location: '',
-    dog: '',
-    tasks: [],
-    name: '',
-    note: '',
-    checkIn: '',
-    checkOut: '',
-  },
+  quizData: createQuizData(),
   openFaqIdx: 0,
 };
 
@@ -116,60 +108,8 @@ function detectInitialLang() {
   return 'ru';
 }
 
-function initAnalytics() {
-  const { metaPixelId, ga4MeasurementId } = SITE_CONFIG.analytics || {};
-  if (metaPixelId && !window.fbq) {
-    !(function (f, b, e, v, n, t, s) {
-      if (f.fbq) return;
-      n = f.fbq = function () {
-        n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
-      };
-      if (!f._fbq) f._fbq = n;
-      n.push = n;
-      n.loaded = true;
-      n.version = '2.0';
-      n.queue = [];
-      t = b.createElement(e);
-      t.async = true;
-      t.src = v;
-      s = b.getElementsByTagName(e)[0];
-      s.parentNode.insertBefore(t, s);
-    })(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
-    window.fbq('init', metaPixelId);
-    window.fbq('track', 'PageView');
-  }
-  if (ga4MeasurementId && !window.gtag) {
-    const s = document.createElement('script');
-    s.async = true;
-    s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga4MeasurementId)}`;
-    document.head.appendChild(s);
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = function () {
-      window.dataLayer.push(arguments);
-    };
-    window.gtag('js', new Date());
-    window.gtag('config', ga4MeasurementId);
-  }
-}
-
 function trackEvent(eventName, params = {}) {
-  const payload = { lang: state.lang, ...params };
-  if (typeof window.fbq === 'function') {
-    const fbMap = {
-      quiz_complete: 'Lead',
-      messenger_click: 'Contact',
-      select_service: 'ViewContent',
-    };
-    const fbEvent = fbMap[eventName];
-    if (fbEvent) {
-      window.fbq('track', fbEvent, payload);
-    } else {
-      window.fbq('trackCustom', eventName, payload);
-    }
-  }
-  if (typeof window.gtag === 'function') {
-    window.gtag('event', eventName, payload);
-  }
+  window.LVTracking?.trackEvent(eventName, { lang: state.lang, ...params });
 }
 
 function getT() {
@@ -186,7 +126,14 @@ function renderCurrency() {
     if (price !== undefined) el.textContent = formatMoney(price, state.currency, state.lang);
   });
   document.querySelectorAll('[data-currency]').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.currency === state.currency);
+    const active = btn.dataset.currency === state.currency;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  document.querySelectorAll('[data-funnel-price]').forEach((el) => {
+    const { id, from, unit } = getT().hero.funnels.find((item) => item.id === el.dataset.funnelPrice);
+    const amount = formatMoney(SITE_CONFIG.prices[SERVICE_PRICE_KEYS[id]], state.currency, state.lang);
+    el.textContent = `${from ? from + ' ' : ''}${amount} / ${unit}`;
   });
 }
 
@@ -206,8 +153,20 @@ function renderStaticI18n() {
     if (typeof val === 'string' && el.textContent !== val) el.textContent = val;
   });
 
+  for (const [attribute, selector, key] of [
+    ['aria-label', '[data-i18n-label]', 'i18nLabel'],
+    ['alt', '[data-i18n-alt]', 'i18nAlt'],
+  ]) {
+    document.querySelectorAll(selector).forEach((el) => {
+      const value = resolvePath(t, el.dataset[key]);
+      if (typeof value === 'string') el.setAttribute(attribute, value);
+    });
+  }
+
   document.querySelectorAll('[data-lang]').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.lang === state.lang);
+    const active = btn.dataset.lang === state.lang;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
   });
 
   const primaryChannel = getActiveMessengers(state.lang)[0];
@@ -241,46 +200,23 @@ function renderStaticI18n() {
 
 function renderDirectContacts() {
   const hasPhone = Boolean(SITE_CONFIG.phoneRaw && SITE_CONFIG.phoneDisplay);
+  const { ui, quiz } = getT();
   const card = document.getElementById('directContactsCard');
   if (card) {
-    const rows = [
-      `<div class="direct-row">
-        <span class="mono-label">Telegram (Direct)</span>
-        <a href="${buildMessengerLink('telegram', getT().quiz.msgHeader)}" class="direct-value" target="_blank" rel="noopener noreferrer">@${SITE_CONFIG.telegramUsername}</a>
-      </div>`,
-      `<div class="direct-row">
-        <span class="mono-label">Telegram Group</span>
-        <a href="${SITE_CONFIG.telegramGroupUrl}" class="direct-value" target="_blank" rel="noopener noreferrer">${SITE_CONFIG.telegramGroupHandle} →</a>
-      </div>`,
-      `<div class="direct-row">
-        <span class="mono-label">Instagram</span>
-        <a href="${SITE_CONFIG.instagramUrl}" class="direct-value" target="_blank" rel="noopener noreferrer">${SITE_CONFIG.instagramHandle}</a>
-      </div>`,
-    ];
-    if (hasPhone) {
-      rows.push(`<div class="direct-row">
-        <span class="mono-label">Phone / Viber / WhatsApp</span>
-        <a href="tel:+${SITE_CONFIG.phoneRaw}" class="direct-value">${SITE_CONFIG.phoneDisplay}</a>
-      </div>`);
-    }
-    rows.push(`<div class="direct-row">
-      <span class="mono-label">Facebook</span>
-      <a href="${SITE_CONFIG.facebookGroupUrl}" class="direct-value" target="_blank" rel="noopener noreferrer">Facebook Group →</a>
-    </div>`);
-    rows.push(`<div class="direct-row">
-      <span class="mono-label">Languages</span>
-      <span class="direct-value">Русский · Srpski · English</span>
-    </div>`);
-    card.innerHTML = rows.join('');
+    card.innerHTML = `
+      <h3 class="direct-heading">${ui.directContact}</h3>
+      <div class="direct-messengers">${messengerLinks()}</div>
+      ${hasPhone ? `<a href="tel:+${SITE_CONFIG.phoneRaw}" class="direct-value">${SITE_CONFIG.phoneDisplay}</a>` : ''}
+    `;
   }
 
   const footerList = document.getElementById('footerContactList');
   if (footerList) {
     const items = [
-      `<li><a href="${buildMessengerLink('telegram', getT().quiz.msgHeader)}" target="_blank" rel="noopener noreferrer">Telegram: @${SITE_CONFIG.telegramUsername}</a></li>`,
-      `<li><a href="${SITE_CONFIG.telegramGroupUrl}" target="_blank" rel="noopener noreferrer">Telegram Group: ${SITE_CONFIG.telegramGroupHandle}</a></li>`,
+      `<li><a href="${buildMessengerLink('telegram', quiz.msgHeader)}" target="_blank" rel="noopener noreferrer">Telegram: @${SITE_CONFIG.telegramUsername}</a></li>`,
+      `<li><a href="${SITE_CONFIG.telegramGroupUrl}" target="_blank" rel="noopener noreferrer">${ui.telegramGroup} · ${SITE_CONFIG.telegramGroupHandle}</a></li>`,
       `<li><a href="${SITE_CONFIG.instagramUrl}" target="_blank" rel="noopener noreferrer">Instagram: ${SITE_CONFIG.instagramHandle}</a></li>`,
-      `<li><a href="${SITE_CONFIG.facebookGroupUrl}" target="_blank" rel="noopener noreferrer">Facebook Group</a></li>`,
+      `<li><a href="${SITE_CONFIG.facebookGroupUrl}" target="_blank" rel="noopener noreferrer">${ui.facebookGroup}</a></li>`,
     ];
     if (hasPhone) {
       items.unshift(`<li><a href="tel:+${SITE_CONFIG.phoneRaw}">${SITE_CONFIG.phoneDisplay}</a></li>`);
@@ -297,12 +233,12 @@ function renderHeroFunnels() {
   container.innerHTML = t.hero.funnels
     .map(
       (f) => `
-      <button type="button" class="funnel-card" data-jump-service="${f.id}">
-        <span class="funnel-num">${f.num}</span>
+      <button type="button" class="funnel-card" data-jump-service="${f.id}" aria-controls="servicePanel">
         <span>
           <span class="funnel-title">${f.title}</span>
-          <span class="funnel-sub">${f.sub}</span>
+          <span class="funnel-sub" data-funnel-price="${f.id}"></span>
         </span>
+        <span class="funnel-arrow" aria-hidden="true">→</span>
       </button>
     `
     )
@@ -311,7 +247,8 @@ function renderHeroFunnels() {
   container.querySelectorAll('[data-jump-service]').forEach((btn) => {
     btn.addEventListener('click', () => {
       selectService(btn.dataset.jumpService);
-      document.getElementById('services')?.scrollIntoView({ behavior: 'smooth' });
+      document.querySelector('#serviceTabs [aria-selected="true"]')?.focus({ preventScroll: true });
+      document.getElementById('services')?.scrollIntoView();
     });
   });
 }
@@ -356,7 +293,9 @@ function updateTabs(container, selected) {
     const active = tab === selected;
     tab.classList.toggle('is-active', active);
     tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
   });
+  document.getElementById('servicePanel')?.setAttribute('aria-labelledby', selected.id);
 }
 
 function selectService(id) {
@@ -375,15 +314,31 @@ function renderServices() {
   tabsEl.innerHTML = t.services.tabs
     .map(
       (tab) => `
-      <button type="button" role="tab" aria-selected="${tab.id === state.activeService}" class="service-tab ${tab.id === state.activeService ? 'is-active' : ''}" data-service-tab="${tab.id}">
+      <button type="button" role="tab" id="service-tab-${tab.id}" aria-controls="servicePanel" class="service-tab" data-service-tab="${tab.id}">
         ${tab.label}
       </button>
     `
     )
     .join('');
 
-  tabsEl.querySelectorAll('[data-service-tab]').forEach((btn) => {
+  const tabs = Array.from(tabsEl.querySelectorAll('[data-service-tab]'));
+  updateTabs(tabsEl, tabs.find((btn) => btn.dataset.serviceTab === state.activeService));
+  tabs.forEach((btn, index) => {
     btn.addEventListener('click', () => selectService(btn.dataset.serviceTab));
+    btn.addEventListener('keydown', (event) => {
+      const last = tabs.length - 1;
+      const destinations = {
+        ArrowLeft: index === 0 ? last : index - 1,
+        ArrowRight: index === last ? 0 : index + 1,
+        Home: 0,
+        End: last,
+      };
+      if (!Object.hasOwn(destinations, event.key)) return;
+      event.preventDefault();
+      const next = tabs[destinations[event.key]];
+      selectService(next.dataset.serviceTab);
+      next.focus();
+    });
   });
   renderServicePanel();
 }
@@ -439,11 +394,13 @@ function renderGallery() {
   const prev = document.getElementById('viewerPrev');
   const next = document.getElementById('viewerNext');
   const watch = document.getElementById('watchSession');
+  const watchable = posts.filter(post => post.video);
   const kind = post => post.video || post.type === 'reel' ? 'video' : 'photo';
   const matches = (post, key) => key === 'all' || post.category === key || kind(post) === key;
   const platform = post => post.url.startsWith('https://t.me/') ? 'Telegram' : 'Instagram';
   let selection;
   let index;
+  let opener;
 
   filters.setAttribute('aria-label', t.title);
   filters.innerHTML = t.filters.map(({ id, label }) => `
@@ -454,12 +411,14 @@ function renderGallery() {
     const srcset = avifSrcset(post.image);
     const video = kind(post) === 'video';
     return `<button type="button" class="insta-card" data-index="${i}" aria-haspopup="dialog">
-      <picture>
-        ${srcset ? `<source type="image/avif" srcset="${srcset}" sizes="(max-width: 760px) 50vw, 320px">` : ''}
-        <img src="${post.image}" alt="" loading="lazy" decoding="async">
-      </picture>
-      <span class="media-type">${platform(post)}${video ? ' · ' + (post.duration || 'Reel') : ''}</span>
-      ${video ? '<span aria-hidden="true" class="play-icon"></span>' : ''}
+      <span class="insta-card-media">
+        <picture>
+          ${srcset ? `<source type="image/avif" srcset="${srcset}" sizes="auto, (max-width: 479px) 100vw, (max-width: 900px) 50vw, 390px">` : ''}
+          <img src="${post.image}" alt="" loading="lazy" decoding="async">
+        </picture>
+        <span class="media-type">${platform(post)}${video ? ' · ' + (post.duration || t.video) : ''}</span>
+        ${video ? '<span aria-hidden="true" class="play-icon"></span>' : ''}
+      </span>
       <span class="media-title">${escapeHtml((post.subject || post.title)[state.lang])}</span>
     </button>`;
   }).join('');
@@ -480,68 +439,108 @@ function renderGallery() {
   };
   filter(state.activeInstaFilter);
 
-  function show(position) {
+  function clearStage() {
+    const video = stage.querySelector('video');
+    stage.replaceChildren();
+    if (video) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
+  }
+
+  function poster(post, label) {
+    const picture = document.createElement('picture');
+    if (avifSrcset(post.image)) {
+      const source = document.createElement('source');
+      source.type = 'image/avif';
+      source.srcset = post.image.replace(/\.jpg$/i, '.avif');
+      picture.append(source);
+    }
+    const image = new Image();
+    image.alt = label;
+    image.src = post.image;
+    picture.append(image);
+    return picture;
+  }
+
+  function showPoster(post, label, message) {
+    const note = document.createElement('p');
+    note.className = 'viewer-fallback';
+    note.setAttribute('role', 'status');
+    note.textContent = message;
+    stage.replaceChildren(poster(post, label), note);
+  }
+
+  function show(position, trigger) {
+    if (!selection.length) return;
     index = (position + selection.length) % selection.length;
     const post = selection[index];
     const label = post.title[state.lang];
     document.getElementById('viewerPosition').textContent = (index + 1) + ' / ' + selection.length;
     title.textContent = label;
     link.href = post.url;
-    link.textContent = platform(post) + ' ↗';
-    stage.replaceChildren();
+    link.textContent = t.openSource.replace('{platform}', platform(post)) + ' ↗';
+    clearStage();
+    if (!viewer.open) {
+      opener = trigger;
+      viewer.showModal();
+      close.focus();
+    }
     if (post.video) {
       const video = document.createElement('video');
       video.controls = video.playsInline = true;
       video.setAttribute('aria-label', label);
       video.poster = post.image;
+      video.addEventListener('error', () => {
+        if (stage.contains(video)) showPoster(post, label, t.unavailable);
+      }, { once: true });
       video.src = post.video;
       stage.append(video);
-      video.play().catch(() => { /* Native controls remain available. */ });
+      video.play().catch(error => {
+        if (error.name === 'NotSupportedError' && stage.contains(video)) {
+          showPoster(post, label, t.unavailable);
+        }
+      });
     } else if (post.type === 'reel') {
-      const frame = document.createElement('iframe');
-      frame.title = label;
-      frame.allow = 'fullscreen';
-      frame.src = 'https://www.instagram.com/reel/' + post.id + '/embed/';
-      stage.append(frame);
+      showPoster(post, label, t.externalVideo);
     } else {
-      const picture = document.createElement('picture');
-      if (/\.jpg$/i.test(post.image)) {
-        const source = document.createElement('source');
-        source.type = 'image/avif';
-        source.srcset = post.image.replace(/\.jpg$/i, '.avif');
-        picture.append(source);
-      }
-      const image = new Image();
-      image.alt = label;
-      image.src = post.image;
-      picture.append(image);
-      stage.append(picture);
+      stage.append(poster(post, label));
     }
-    if (!viewer.open) viewer.showModal();
   }
   grid.onclick = event => {
     const button = event.target.closest('button');
     if (!button) return;
     filter(state.activeInstaFilter);
-    show(selection.indexOf(posts[button.dataset.index]));
+    show(selection.indexOf(posts[button.dataset.index]), button);
   };
-  watch.hidden = !posts.some(post => post.video);
+  watch.hidden = !watchable.length;
+  watch.setAttribute('aria-haspopup', 'dialog');
+  const duration = watch.querySelector('small');
+  duration.textContent = watchable[0]?.duration || '';
+  duration.hidden = !duration.textContent;
   watch.onclick = () => {
-    selection = posts.filter(post => post.video);
-    show(0);
+    selection = watchable;
+    show(0, watch);
   };
   close.setAttribute('aria-label', t.close);
   prev.setAttribute('aria-label', t.prev);
   next.setAttribute('aria-label', t.next);
   close.onclick = () => viewer.close();
   viewer.onclick = event => { if (event.target === viewer) viewer.close(); };
-  viewer.onclose = () => stage.replaceChildren();
+  viewer.onclose = () => {
+    if (viewer.open) return;
+    clearStage();
+    opener?.focus({ preventScroll: true });
+  };
   prev.onclick = () => show(index - 1);
   next.onclick = () => show(index + 1);
   viewer.onkeydown = event => {
     if (event.target.tagName === 'VIDEO') return;
-    if (event.key === 'ArrowLeft') prev.click();
-    if (event.key === 'ArrowRight') next.click();
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      show(index + (event.key === 'ArrowLeft' ? -1 : 1));
+    }
   };
 }
 
@@ -646,18 +645,27 @@ function formatDatesRangeText(lang = state.lang) {
 }
 
 function getHotelNightlyRate() {
-  const base = SITE_CONFIG.prices.hotelDay;
-  return state.clubDiscount ? Math.round(base * 0.9) : base;
+  return hotelRate(state.hotelTier);
+}
+
+function renderHotelTierControl() {
+  const { hotelTierLabel, hotelTiers } = getT().pricing;
+  return `<label class="hotel-tier-control"><span>${escapeHtml(hotelTierLabel)}</span>
+    <select data-hotel-tier>${HOTEL_TIERS.map(tier => `<option value="${tier}"${state.hotelTier === tier ? ' selected' : ''}>${escapeHtml(hotelTiers[tier])}</option>`).join('')}</select>
+  </label>`;
+}
+
+function getHotelEstimateText() {
+  const { checkIn, checkOut } = state.quizData;
+  const nights = diffNights(checkIn, checkOut);
+  const tier = getT().pricing.hotelTiers[state.hotelTier];
+  const amount = formatMoney((nights || 1) * hotelRate(state.hotelTier), 'RSD', state.lang);
+  const rate = nights ? amount : `${amount} / ${getT().hero.funnels.find(item => item.id === 'hotel').unit}`;
+  return `${getT().calendar.estimateLabel}: ${rate} · ${tier}`;
 }
 
 function isHotelSelected() {
-  const t = getT();
-  const d = state.quizData;
-  return (
-    d.serviceKey === 'hotel' ||
-    d.service === t.quiz.steps[0].options[2]?.value ||
-    d.location === t.quiz.steps[1].options[3]?.value
-  );
+  return state.quizData.serviceKey === 'hotel';
 }
 
 function handleCalendarDaySelect(iso) {
@@ -781,6 +789,7 @@ function buildCalendarSummaryHtml(showCta) {
         </div>
       </div>
       ${statusHtml}
+      ${renderHotelTierControl()}
       <p class="cal-rate-note">${escapeHtml(c.rateNote)} (${escapeHtml(formatMoney(nightly, state.currency, state.lang))})</p>
       <div class="cal-actions">
         ${showCta ? `<button type="button" class="btn btn-primary" data-cal-book>${escapeHtml(nights > 0 ? c.bookBtn : c.bookBtnDefault)}</button>` : ''}
@@ -791,13 +800,29 @@ function buildCalendarSummaryHtml(showCta) {
 }
 
 function bindCalendarEvents(root) {
+  const restoreFocus = (selector, preventScroll = true) => {
+    const target = root.querySelector(selector) ||
+      root.querySelector('[data-cal-nav]:enabled');
+    target?.focus({ preventScroll });
+  };
   root.querySelectorAll('[data-cal-nav]').forEach((btn) => {
-    btn.addEventListener('click', () => shiftCalendarMonth(Number(btn.dataset.calNav)));
+    btn.addEventListener('click', () => {
+      const direction = Number(btn.dataset.calNav);
+      shiftCalendarMonth(direction);
+      restoreFocus(`[data-cal-nav="${direction}"]:enabled`);
+    });
   });
   root.querySelectorAll('[data-cal-date]').forEach((btn) => {
-    btn.addEventListener('click', () => handleCalendarDaySelect(btn.dataset.calDate));
+    btn.addEventListener('click', () => {
+      const iso = btn.dataset.calDate;
+      handleCalendarDaySelect(iso);
+      restoreFocus(`[data-cal-date="${iso}"]`);
+    });
   });
-  root.querySelector('[data-cal-clear]')?.addEventListener('click', () => clearCalendarDates());
+  root.querySelector('[data-cal-clear]')?.addEventListener('click', () => {
+    clearCalendarDates();
+    restoreFocus('[data-cal-date]:enabled', false);
+  });
   root.querySelector('[data-cal-book]')?.addEventListener('click', () => {
     jumpToQuizWithService('hotel');
   });
@@ -812,11 +837,11 @@ function renderHotelCalendar() {
       <span class="eyebrow">${escapeHtml(c.eyebrow)}</span>
       <h3 class="hotel-cal-title">${escapeHtml(c.title)}</h3>
       <p class="hotel-cal-lead">${escapeHtml(c.lead)}</p>
-      ${buildCalendarSummaryHtml(true)}
     </div>
     <div class="hotel-cal-grid-wrap">
       ${buildCalendarGridHtml()}
     </div>
+    ${buildCalendarSummaryHtml(true)}
   `;
   bindCalendarEvents(card);
 }
@@ -872,24 +897,21 @@ function renderPricing() {
   const grid = document.getElementById('pricingGrid');
   if (!grid) return;
 
-  const clubBtn = document.getElementById('clubDiscountToggle');
-  if (clubBtn) {
-    clubBtn.classList.toggle('is-active', state.clubDiscount);
-    clubBtn.setAttribute('aria-pressed', String(state.clubDiscount));
-  }
+  const tierControl = document.getElementById('pricingHotelTier');
+  if (tierControl) tierControl.innerHTML = renderHotelTierControl();
 
   grid.innerHTML = t.pricing.cards
     .map((card) => {
       const baseRsd = SITE_CONFIG.prices[card.priceKey];
-      const isHotelDiscounted = state.clubDiscount && card.id === 'hotel';
-      const finalRsd = isHotelDiscounted ? Math.round(baseRsd * 0.9) : baseRsd;
+      const isHotelDiscounted = card.id === 'hotel' && hotelDiscount(state.hotelTier) > 0;
+      const finalRsd = card.id === 'hotel' ? hotelRate(state.hotelTier) : baseRsd;
       const mainMoney = formatMoney(finalRsd, state.currency, state.lang);
       const oldMoney = isHotelDiscounted
         ? `<span class="price-old">${formatMoney(baseRsd, state.currency, state.lang)}</span>`
         : '';
       const secMoney = formatSecondaryMoney(finalRsd, state.currency, state.lang);
       const extraHtml = isHotelDiscounted
-        ? `<div class="price-extra">${state.lang === 'sr' ? '2. boravak −5% (1.900 RSD) · 3.+ −10% max' : state.lang === 'en' ? '2nd stay −5% (1,900 RSD) · 3rd+ −10% max' : '2-й визит −5% (1 900 RSD) · 3-й+ −10% макс.'}</div>`
+        ? `<div class="price-extra">${escapeHtml(t.pricing.hotelTiers[state.hotelTier])}</div>`
         : card.extraNoteKey
           ? `<div class="price-extra">${card.extraNotePrefix} ${formatMoney(SITE_CONFIG.prices[card.extraNoteKey], state.currency, state.lang)}${card.extraNoteSuffix || ''}</div>`
           : '';
@@ -928,7 +950,7 @@ function renderPricing() {
       state.quizData.note = t.pricing.clubQuizNote;
       state.quizStep = 0;
       renderQuiz();
-      document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('booking')?.scrollIntoView();
     };
   }
 }
@@ -955,7 +977,7 @@ function renderCoverageAndReviews() {
       <article class="review-card">
         <div>
           <div class="review-stars">
-            <span aria-label="5 out of 5 stars">★★★★★</span>
+            <span role="img" aria-label="${escapeHtml(t.ui.fiveStars)}">★★★★★</span>
             <span class="review-lang">${r.lang}</span>
           </div>
           <p class="review-text" style="margin-top: 12px;">«${r.text}»</p>
@@ -970,17 +992,41 @@ function renderCoverageAndReviews() {
     .join('');
 }
 
+function createQuizData() {
+  return {
+    serviceKey: '',
+    locationIndex: null,
+    taskIndexes: [],
+    dog: '',
+    name: '',
+    note: '',
+    checkIn: '',
+    checkOut: '',
+  };
+}
+
+function getQuizAnswers(quiz = getT().quiz) {
+  const { serviceKey, locationIndex, taskIndexes } = state.quizData;
+  return {
+    service: quiz.steps[0].options[QUIZ_SERVICE_KEYS.indexOf(serviceKey)]?.value ?? '',
+    location: quiz.steps[1].options[locationIndex]?.value ?? '',
+    tasks: taskIndexes.map((index) => quiz.steps[2].tasks[index]),
+  };
+}
+
 function buildQuizSummaryText() {
   const t = getT();
   const f = t.quiz.msgFields;
   const d = state.quizData;
+  const { service, location, tasks } = getQuizAnswers(t.quiz);
   const lines = [t.quiz.msgHeader];
-  if (d.service) lines.push(`• ${f.service}: ${d.service}`);
-  if (d.location) lines.push(`• ${f.location}: ${d.location}`);
-  const datesText = formatDatesRangeText(state.lang);
+  if (service) lines.push(`• ${f.service}: ${service}`);
+  if (location) lines.push(`• ${f.location}: ${location}`);
+  const datesText = isHotelSelected() ? formatDatesRangeText() : '';
   if (datesText) lines.push(`• ${f.dates}: ${datesText}`);
+  if (isHotelSelected()) lines.push(`• ${getHotelEstimateText()}`);
   if (d.dog) lines.push(`• ${f.dog}: ${d.dog}`);
-  if (d.tasks.length) lines.push(`• ${f.tasks}: ${d.tasks.join(', ')}`);
+  if (tasks.length) lines.push(`• ${f.tasks}: ${tasks.join(', ')}`);
   if (d.name) lines.push(`• ${f.name}: ${d.name}`);
   if (d.note) lines.push(`• ${f.note}: ${d.note}`);
   lines.push(`• ${f.lang}: ${state.lang.toUpperCase()}`);
@@ -989,16 +1035,11 @@ function buildQuizSummaryText() {
 
 function jumpToQuizWithService(serviceId) {
   trackEvent('select_service', { service: serviceId });
-  const t = getT();
-  const mapIdx = { mobile: 0, groups: 1, hotel: 2 };
-  const opt = t.quiz.steps[0].options[mapIdx[serviceId] ?? 0];
-  if (opt) {
-    state.quizData.service = opt.value;
-    state.quizData.serviceKey = serviceId;
-    state.quizStep = 1;
-    renderQuiz();
-  }
-  document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' });
+  state.quizData.serviceKey = QUIZ_SERVICE_KEYS.includes(serviceId) ? serviceId : QUIZ_SERVICE_KEYS[0];
+  state.quizStep = 1;
+  renderQuiz();
+  document.querySelector('#quizBody .quiz-question')?.focus({ preventScroll: true });
+  document.getElementById('booking')?.scrollIntoView();
 }
 
 function bindBookingForm(body, labels) {
@@ -1008,24 +1049,30 @@ function bindBookingForm(body, labels) {
   const status = form.querySelector('[role="status"]');
   const buildSubmissionNote = () => {
     const parts = [];
-    const datesText = formatDatesRangeText(state.lang);
+    const datesText = isHotelSelected() ? formatDatesRangeText() : '';
     if (datesText) parts.push(`${getT().quiz.msgFields.dates}: ${datesText}`);
+    if (isHotelSelected()) parts.push(getHotelEstimateText());
     if (state.quizData.note.trim()) parts.push(state.quizData.note.trim());
-    return parts.join('\n').slice(0, 1000);
+    return parts.join('\n');
   };
   const formData = () => ({
-    service: state.quizData.service,
-    location: state.quizData.location,
+    ...getQuizAnswers(),
+    serviceKey: state.quizData.serviceKey,
     dog: state.quizData.dog,
-    tasks: state.quizData.tasks,
     name: state.quizData.name,
     note: buildSubmissionNote(),
     lang: state.lang,
     contact: normalizeContact(state.replyContact),
   });
+  const snapshot = () => {
+    const { serviceKey, locationIndex, taskIndexes, dog, name, note, checkIn, checkOut } = state.quizData;
+    return JSON.stringify([
+      serviceKey, locationIndex, [...taskIndexes].sort((a, b) => a - b), dog.trim(), name.trim(), note.trim(),
+      normalizeContact(state.replyContact), isHotelSelected() ? [checkIn, checkOut, state.hotelTier] : [],
+    ]);
+  };
   const update = () => {
-    const attempt = state.submission;
-    const phase = attempt?.snapshot === JSON.stringify(formData()) ? attempt.phase : '';
+    const phase = state.submissions.get(snapshot())?.phase;
     button.disabled = phase === 'sending' || phase === 'sent';
     button.textContent = phase === 'sending' ? labels.sending : labels.submit;
     status.textContent = phase && phase !== 'sending' ? labels[phase] : '';
@@ -1042,36 +1089,44 @@ function bindBookingForm(body, labels) {
       (state.quizData.name.trim() ? contact : body.querySelector('#quizNameInput')).focus();
       return;
     }
-    state.replyContact = contact.value;
-    const data = formData();
-    const current = JSON.stringify(data);
-    // Keep the same ID on retries, even if the previous response was lost.
-    if (state.submission?.snapshot !== current) {
-      state.submission = { snapshot: current, id: crypto.randomUUID() };
+    if (buildSubmissionNote().length > 1000) {
+      status.textContent = labels.noteTooLong;
+      body.querySelector('#quizNoteInput').focus();
+      return;
     }
-    const attempt = state.submission;
+    state.replyContact = contact.value;
+    const current = snapshot();
+    let attempt = state.submissions.get(current);
+    // Retry the same localized payload and ID after a language switch or a lost response.
+    if (!attempt) {
+      attempt = { payload: { ...formData(), id: crypto.randomUUID() } };
+      state.submissions.set(current, attempt);
+    }
     attempt.phase = 'sending';
     update();
     try {
       const response = await fetch('/api/booking', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...data, id: attempt.id }),
+        body: JSON.stringify(attempt.payload),
         signal: AbortSignal.timeout(15000),
       });
       if (response.status === 429) attempt.phase = 'limited';
-      else if (response.ok && (await response.json()).ok === true) attempt.phase = 'sent';
+      else if (response.ok && (await response.json()).ok === true) {
+        attempt.phase = 'sent';
+        trackEvent('generate_lead', { service: attempt.payload.service, location: attempt.payload.location });
+      }
       else attempt.phase = 'failed';
     } catch {
       attempt.phase = 'failed';
     }
-    if (state.submission === attempt) refreshBookingStatus?.();
+    refreshBookingStatus?.();
   });
 }
 
 // The user may go back and reopen step four while a request is pending.
 let refreshBookingStatus;
-function renderQuiz() {
+function renderQuiz({ focus = false } = {}) {
   refreshBookingStatus = null;
   const t = getT();
   const stepIdx = state.quizStep;
@@ -1080,72 +1135,76 @@ function renderQuiz() {
 
   document.getElementById('quizStepCounter').textContent = `${t.quiz.stepLabel} ${stepIdx + 1} ${t.quiz.ofLabel} ${totalSteps}`;
   document.getElementById('quizProgressFill').style.width = `${((stepIdx + 1) / totalSteps) * 100}%`;
+  document.getElementById('stepNames').innerHTML = t.quiz.stepNames.map((name, index) =>
+    `<li${index === stepIdx ? ' aria-current="step"' : ''}>${escapeHtml(name)}</li>`
+  ).join('');
 
   const body = document.getElementById('quizBody');
   const backBtn = document.getElementById('quizBackBtn');
   const nextBtn = document.getElementById('quizNextBtn');
+  const heading = `<h3 class="quiz-question" tabindex="-1">${escapeHtml(step.question)}</h3>`;
 
   backBtn.textContent = t.quiz.backBtn;
   backBtn.hidden = stepIdx === 0;
   backBtn.onclick = () => {
     state.quizStep = Math.max(0, state.quizStep - 1);
-    renderQuiz();
+    renderQuiz({ focus: true });
   };
 
   if (stepIdx === 0 || stepIdx === 1) {
-    const field = stepIdx === 0 ? 'service' : 'location';
+    const isServiceStep = stepIdx === 0;
+    const field = isServiceStep ? 'serviceKey' : 'locationIndex';
+    const optionKey = (index) => isServiceStep ? QUIZ_SERVICE_KEYS[index] : index;
     body.innerHTML = `
-      <h3 class="quiz-question">${step.question}</h3>
+      ${heading}
       <div class="quiz-options">
         ${step.options
-          .map(
-            (opt, idx) => `
-            <button type="button" class="quiz-opt ${state.quizData[field] === opt.value ? 'is-selected' : ''}" data-quiz-opt="${encodeURIComponent(opt.value)}" data-quiz-opt-idx="${idx}">
+          .map((opt, index) => {
+            const active = state.quizData[field] === optionKey(index);
+            return `
+            <button type="button" class="quiz-opt${active ? ' is-selected' : ''}"${active ? ' aria-current="true"' : ''} data-quiz-opt="${optionKey(index)}" data-quiz-opt-idx="${index}">
               <strong>${opt.label}</strong>
               <span>${opt.desc}</span>
-            </button>
-          `
-          )
+            </button>`;
+          })
           .join('')}
       </div>
     `;
 
-    const serviceKeys = ['mobile', 'groups', 'hotel', 'consult'];
+    const advance = () => {
+      state.quizStep = stepIdx + 1;
+      renderQuiz({ focus: true });
+    };
     body.querySelectorAll('[data-quiz-opt]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.quizData[field] = decodeURIComponent(btn.dataset.quizOpt);
-        if (stepIdx === 0) {
-          state.quizData.serviceKey = serviceKeys[Number(btn.dataset.quizOptIdx)] || '';
-        }
-        state.quizStep = Math.min(totalSteps - 1, state.quizStep + 1);
-        renderQuiz();
+        state.quizData[field] = optionKey(Number(btn.dataset.quizOptIdx));
+        advance();
       });
     });
 
     nextBtn.hidden = false;
     nextBtn.textContent = t.quiz.nextBtn;
     nextBtn.onclick = () => {
-      if (!state.quizData[field]) {
-        state.quizData[field] = step.options[0].value;
-        if (stepIdx === 0) state.quizData.serviceKey = serviceKeys[0];
+      if (state.quizData[field] === '' || state.quizData[field] === null) {
+        state.quizData[field] = optionKey(0);
       }
-      state.quizStep = Math.min(totalSteps - 1, state.quizStep + 1);
-      renderQuiz();
+      advance();
     };
   } else if (stepIdx === 2) {
     body.innerHTML = `
-      <h3 class="quiz-question">${step.question}</h3>
-      <input type="text" class="quiz-input" id="quizDogInput" maxlength="200" aria-label="${escapeHtml(step.breedPlaceholder)}" placeholder="${step.breedPlaceholder}" value="${escapeHtml(state.quizData.dog)}" />
+      ${heading}
+      <label class="quiz-field-label" for="quizDogInput">${escapeHtml(t.quiz.dogLabel)}</label>
+      <input type="text" class="quiz-input" id="quizDogInput" maxlength="200" placeholder="${escapeHtml(step.breedPlaceholder)}" value="${escapeHtml(state.quizData.dog)}" />
       <div class="task-chips-label">${step.tasksLabel}</div>
       <div class="task-chips">
         ${step.tasks
-          .map(
-            (task) => `
-            <button type="button" class="task-chip ${state.quizData.tasks.includes(task) ? 'is-selected' : ''}" aria-pressed="${state.quizData.tasks.includes(task)}" data-task-chip="${encodeURIComponent(task)}">
-              ${task}
-            </button>
-          `
-          )
+          .map((task, index) => {
+            const selected = state.quizData.taskIndexes.includes(index);
+            return `
+              <button type="button" class="task-chip${selected ? ' is-selected' : ''}" aria-pressed="${selected}" data-task-chip="${index}">
+                ${escapeHtml(task)}
+              </button>`;
+          })
           .join('')}
       </div>
       <div class="quiz-calendar-wrap" id="quizCalendarWrap" hidden></div>
@@ -1157,13 +1216,10 @@ function renderQuiz() {
 
     body.querySelectorAll('[data-task-chip]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const val = decodeURIComponent(btn.dataset.taskChip);
-        if (state.quizData.tasks.includes(val)) {
-          state.quizData.tasks = state.quizData.tasks.filter((x) => x !== val);
-        } else {
-          state.quizData.tasks = [...state.quizData.tasks, val];
-        }
-        const selected = state.quizData.tasks.includes(val);
+        const index = Number(btn.dataset.taskChip);
+        const indexes = state.quizData.taskIndexes;
+        const selected = !indexes.includes(index);
+        state.quizData.taskIndexes = selected ? [...indexes, index] : indexes.filter((task) => task !== index);
         btn.classList.toggle('is-selected', selected);
         btn.setAttribute('aria-pressed', String(selected));
       });
@@ -1175,16 +1231,18 @@ function renderQuiz() {
     nextBtn.textContent = t.quiz.nextBtn;
     nextBtn.onclick = () => {
       state.quizStep = 3;
-      renderQuiz();
+      renderQuiz({ focus: true });
     };
   } else {
     const channels = getActiveMessengers(state.lang);
     const msgText = buildQuizSummaryText();
 
     body.innerHTML = `
-      <h3 class="quiz-question">${step.question}</h3>
-      <input type="text" class="quiz-input" id="quizNameInput" maxlength="100" autocomplete="name" aria-label="${step.namePlaceholder}" placeholder="${step.namePlaceholder}" value="${escapeHtml(state.quizData.name)}" />
-      <textarea class="quiz-textarea" id="quizNoteInput" maxlength="1000" rows="2" aria-label="${escapeHtml(step.notePlaceholder)}" placeholder="${step.notePlaceholder}">${escapeHtml(state.quizData.note)}</textarea>
+      ${heading}
+      <label class="quiz-field-label" for="quizNameInput">${escapeHtml(t.quiz.nameLabel)}</label>
+      <input type="text" class="quiz-input" id="quizNameInput" maxlength="100" autocomplete="name" placeholder="${escapeHtml(step.namePlaceholder)}" value="${escapeHtml(state.quizData.name)}" />
+      <label class="quiz-field-label" for="quizNoteInput">${escapeHtml(t.quiz.noteLabel)}</label>
+      <textarea class="quiz-textarea" id="quizNoteInput" maxlength="1000" rows="2" placeholder="${escapeHtml(step.notePlaceholder)}">${escapeHtml(state.quizData.note)}</textarea>
       <div class="task-chips-label">${step.previewTitle}</div>
       <div class="msg-preview" id="quizMsgPreview">${escapeHtml(msgText)}</div>
       <form class="quiz-submit" id="quizSubmit">
@@ -1230,10 +1288,11 @@ function renderQuiz() {
 
     body.querySelectorAll('[data-msg-channel]').forEach((a) => {
       a.addEventListener('click', () => {
-        trackEvent('quiz_complete', {
+        const { service, location } = getQuizAnswers();
+        trackEvent('quiz_messenger_open', {
           channel: a.dataset.msgChannel,
-          service: state.quizData.service || 'unspecified',
-          location: state.quizData.location || 'unspecified',
+          service: service || 'unspecified',
+          location: location || 'unspecified',
         });
       });
     });
@@ -1242,7 +1301,7 @@ function renderQuiz() {
     copyBtn.addEventListener('click', async () => {
       trackEvent('quiz_complete', {
         channel: 'clipboard',
-        service: state.quizData.service || 'unspecified',
+        service: getQuizAnswers().service || 'unspecified',
       });
       try {
         await navigator.clipboard.writeText(buildQuizSummaryText());
@@ -1259,12 +1318,21 @@ function renderQuiz() {
     nextBtn.textContent = t.quiz.resetBtn;
     nextBtn.onclick = () => {
       state.quizStep = 0;
-      state.submission = null;
+      state.submissions.clear();
       state.replyContact = '';
-      state.quizData = { service: '', serviceKey: '', location: '', dog: '', tasks: [], name: '', note: '', checkIn: '', checkOut: '' };
+      state.quizData = createQuizData();
       renderHotelCalendar();
-      renderQuiz();
+      renderQuiz({ focus: true });
     };
+  }
+  if (focus) {
+    const question = body.querySelector('.quiz-question');
+    question.focus({ preventScroll: true });
+    const rect = question.getBoundingClientRect();
+    const headerBottom = document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0;
+    if (rect.top < headerBottom || rect.bottom > window.innerHeight) {
+      question.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
   }
 }
 
@@ -1301,37 +1369,16 @@ function renderFaq() {
   });
 }
 
-function renderMessengerBars() {
-  const t = getT();
-  const channels = getActiveMessengers(state.lang);
-  const defaultMsg = t.quiz.msgHeader;
+function messengerLinks() {
+  const message = getT().quiz.msgHeader;
+  return getActiveMessengers(state.lang).map(
+    (channel) => `<a href="${buildMessengerLink(channel, message)}"${externalLinkAttrs(channel)}>${MESSENGER_SHORT[channel]}</a>`
+  ).join('');
+}
 
-  const floatingBar = document.getElementById('floatingBar');
-  if (floatingBar) {
-    floatingBar.innerHTML = `
-      <span class="floating-label">${t.floatingBar.label}</span>
-      ${channels
-        .map(
-          (ch) => `
-          <a class="floating-chip msg-btn-${ch}" href="${buildMessengerLink(ch, defaultMsg)}"${externalLinkAttrs(ch)}>
-            ${MESSENGER_SHORT[ch]}
-          </a>
-        `
-        )
-        .join('')}
-    `;
-  }
-
-  const footerMessengers = document.getElementById('footerMessengers');
-  if (footerMessengers) {
-    footerMessengers.innerHTML = channels
-      .map(
-        (ch) => `
-        <a href="${buildMessengerLink(ch, defaultMsg)}"${externalLinkAttrs(ch)}>${MESSENGER_SHORT[ch]}</a>
-      `
-      )
-      .join('');
-  }
+function renderFooterMessengers() {
+  const footer = document.getElementById('footerMessengers');
+  if (footer) footer.innerHTML = messengerLinks();
 }
 
 function escapeHtml(str) {
@@ -1344,8 +1391,8 @@ function escapeHtml(str) {
 
 function renderAll() {
   renderStaticI18n();
-  renderCurrency();
   renderHeroFunnels();
+  renderCurrency();
   renderStats();
   renderAbout();
   renderServices();
@@ -1356,7 +1403,7 @@ function renderAll() {
   renderCoverageAndReviews();
   renderQuiz();
   renderFaq();
-  renderMessengerBars();
+  renderFooterMessengers();
 }
 
 function bindGlobalControls() {
@@ -1367,27 +1414,14 @@ function bindGlobalControls() {
       state.lang = lang;
       safeStorageSet('terrak9_lang', lang);
       const targetPath = lang === 'ru' ? '/' : `/${lang}/`;
-      if (window.location.pathname !== targetPath && window.history?.replaceState) {
-        window.history.replaceState(null, '', targetPath + window.location.hash);
-      }
-      state.quizData.service = '';
-      state.quizData.serviceKey = '';
-      state.quizData.location = '';
-      state.quizData.tasks = [];
-      state.quizStep = 0;
+      const url = new URL(location.href);
+      url.pathname = targetPath;
+      url.searchParams.delete('lang');
+      window.history.replaceState(null, '', url);
       renderAll();
     });
   });
 
-  document.addEventListener('click', (e) => {
-    const link = e.target.closest('a[href]');
-    if (!link) return;
-    const href = link.getAttribute('href') || '';
-    if (href.includes('t.me/')) trackEvent('messenger_click', { channel: 'telegram' });
-    else if (href.includes('wa.me/')) trackEvent('messenger_click', { channel: 'whatsapp' });
-    else if (href.startsWith('viber://')) trackEvent('messenger_click', { channel: 'viber' });
-    else if (href.includes('instagram.com/')) trackEvent('messenger_click', { channel: 'instagram' });
-  });
 
   document.querySelectorAll('[data-currency]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1401,29 +1435,44 @@ function bindGlobalControls() {
     });
   });
 
-  const clubToggle = document.getElementById('clubDiscountToggle');
-  if (clubToggle) {
-    clubToggle.addEventListener('click', () => {
-      state.clubDiscount = !state.clubDiscount;
-      renderPricing();
-      syncCalendarsUI();
-    });
-  }
+  document.addEventListener('change', event => {
+    const select = event.target.closest('[data-hotel-tier]');
+    if (!select || !HOTEL_TIERS.includes(select.value) || state.hotelTier === select.value) return;
+    const container = select.closest('#pricingHotelTier, #hotelCalendarCard, #quizCalendarWrap');
+    state.hotelTier = select.value;
+    renderPricing();
+    syncCalendarsUI();
+    container?.querySelector('[data-hotel-tier]')?.focus({ preventScroll: true });
+  });
 
   const menuToggle = document.getElementById('mobileMenuToggle');
   const drawer = document.getElementById('mobileDrawer');
   if (menuToggle && drawer) {
-    menuToggle.addEventListener('click', () => {
-      const isOpen = !drawer.hidden;
-      drawer.hidden = isOpen;
-      menuToggle.setAttribute('aria-expanded', String(!isOpen));
-    });
+    const setMenuOpen = (open) => {
+      drawer.hidden = !open;
+      menuToggle.setAttribute('aria-expanded', String(open));
+    };
+    menuToggle.addEventListener('click', () => setMenuOpen(drawer.hidden));
 
     drawer.querySelectorAll('a').forEach((a) => {
       a.addEventListener('click', () => {
-        drawer.hidden = true;
-        menuToggle.setAttribute('aria-expanded', 'false');
+        setMenuOpen(false);
+        const target = document.getElementById(a.hash.slice(1));
+        if (target) {
+          target.tabIndex = -1;
+          target.focus({ preventScroll: true });
+        }
       });
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || drawer.hidden || document.querySelector('dialog[open]')) return;
+      setMenuOpen(false);
+      menuToggle.focus();
+    });
+    matchMedia('(max-width: 1120px)').addEventListener('change', (event) => {
+      if (event.matches || drawer.hidden) return;
+      if (drawer.contains(document.activeElement)) document.querySelector('.main-nav a')?.focus();
+      setMenuOpen(false);
     });
   }
 }
@@ -1448,7 +1497,7 @@ function initScrollReveal() {
   els.forEach((el) => io.observe(el));
 }
 
-initAnalytics();
 renderAll();
 bindGlobalControls();
+document.documentElement.classList.add('js');
 initScrollReveal();

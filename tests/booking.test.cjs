@@ -37,6 +37,10 @@ test('Booking API accepts only validated site submissions and handles Supabase e
     assert.equal((await post({ ...data, ...invalid })).status, 400);
   }
   assert.equal(backend.mock.callCount(), 3);
+  assert.equal((await post({ ...data, serviceKey: 'not-a-service' })).status, 400);
+  assert.equal((await post({ ...data, serviceKey: 'hotel', service: 'obsolete price' })).status, 200);
+  const updated = JSON.parse(backend.mock.calls.at(-1).arguments[1].body).payload;
+  assert.equal(updated.service, TRANSLATIONS[data.lang].quiz.steps[0].options[2].value);
   outcome = 'limited';
   assert.equal((await post(data)).status, 429);
   outcome = 'unexpected';

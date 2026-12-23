@@ -9,7 +9,7 @@
 
 .studio-layout {
   display: grid;
-  grid-template-columns: 1.25fr 0.75fr;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
   gap: 32px;
   align-items: start;
 }
@@ -37,6 +37,7 @@
   font-family: var(--font-mono);
   font-size: 0.74rem;
   color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }
 
 .card-frame {
@@ -60,8 +61,6 @@
   border-radius: var(--radius-lg);
   padding: 26px;
   box-shadow: var(--shadow-soft);
-  position: sticky;
-  top: 96px;
 }
 
 .control-heading {
@@ -80,7 +79,7 @@
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--ink-forest);
-  margin-bottom: 8px;
+  margin: 0 0 8px;
 }
 
 .control-card .quiz-input {
@@ -94,6 +93,8 @@
 }
 
 .qr-target-btn {
+  min-height: 44px;
+  overflow-wrap: anywhere;
   text-align: left;
   padding: 10px 14px;
   border-radius: 12px;
@@ -103,7 +104,7 @@
   font-family: var(--font-mono);
   font-size: 0.76rem;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: border-color 0.18s ease;
 }
 
 .qr-target-btn:hover {
@@ -127,8 +128,29 @@
 
 .download-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+#downloadBothBtn {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.export-size {
+  font-weight: 500;
+}
+
+.download-stack .btn {
+  min-height: 44px;
+  text-align: center;
+  white-space: normal;
+}
+
+#cardLanguages .seg-btn {
+  min-width: 36px;
+  min-height: 36px;
+  transition: none;
 }
 
 .studio-hint {
@@ -142,13 +164,17 @@
   .studio-layout {
     grid-template-columns: 1fr;
   }
-
-  .control-card {
-    position: static;
-  }
 }
 
 @media (max-width: 620px) {
+  .studio-main {
+    padding-block: 32px 48px;
+  }
+
+  .studio-head {
+    margin-bottom: 24px;
+  }
+
   .header-inner {
     flex-wrap: wrap;
     gap: 10px;
@@ -166,10 +192,6 @@
 
   .control-card {
     padding: 18px;
-  }
-
-  .download-pair {
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   }
 }
 
@@ -191,16 +213,21 @@
     padding: 0 !important;
     margin: 0 !important;
   }
+  .studio-layout {
+    display: block;
+  }
   .cards-stage {
     gap: 12mm;
     align-items: center;
+  }
+  .card-block {
+    break-inside: avoid;
   }
   .card-frame {
     width: 85.6mm;
     height: 54mm;
     border-radius: 3.18mm;
     box-shadow: none;
-    border: 0.2mm solid #ccc;
-    break-inside: avoid;
+    border: 0;
   }
 }

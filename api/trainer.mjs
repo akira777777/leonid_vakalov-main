@@ -1,4 +1,5 @@
 import { normalizeContact } from '../booking.js';
+import { readJson, RequestFailure } from '../lib/request.mjs';
 
 const cookie = '__Host-lv_trainer';
 const tables = { bookings: 'booking_requests', clients: 'clients', dogs: 'dogs' };
@@ -58,7 +59,7 @@ async function login({ password, nextPassword }) {
   if (!email) throw new Failure(503);
   const signIn = password => supabase('/auth/v1/token?grant_type=password', { data: { email, password } });
   let session = await signIn(password);
-  if (session.user.app_metadata.lv_role === 'setup') {
+  if (session.user?.app_metadata?.lv_role === 'setup') {
     await supabase('/auth/v1/logout?scope=local', { token: session.access_token });
     if (!nextPassword) return reply(200, { setup: true }, null);
     if (typeof nextPassword !== 'string' || nextPassword.trim().length < 12 ||
@@ -116,15 +117,11 @@ export default {
   async fetch(request) {
     if (request.method !== 'POST') return reply(405);
     if (request.headers.get('origin') !== new URL(request.url).origin) return reply(403);
-    if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return reply(415);
-    if (Number(request.headers.get('content-length')) > 24576) return reply(413);
-    let input = null;
+    let input;
     try {
-      const body = await request.text();
-      if (body.length > 24576) return reply(413);
-      input = JSON.parse(body);
-    } catch {
-      input = null;
+      input = await readJson(request, 24576);
+    } catch (error) {
+      return reply(error instanceof RequestFailure ? error.status : 400);
     }
     if (!input || typeof input.action !== 'string') return reply(400);
     const token = request.headers.get('cookie')?.split(/;\s*/)
@@ -139,7 +136,11 @@ export default {
       if (input.action === 'load') {
         const entries = await Promise.all(Object.entries(tables).map(async ([name, table]) =>
           [name, await readAll(table, token)]));
-        return reply(200, Object.fromEntries(entries));
+        // The token is already authorized by Supabase. Its expiry is only a UI hint,
+        // never used to grant access.
+        let expiresAt;
+        try { expiresAt = JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).exp; } catch { /* opaque token */ }
+        return reply(200, { ...Object.fromEntries(entries), expiresAt });
       }
       const { id } = input;
       if (typeof input.table !== 'string' || !Object.hasOwn(tables, input.table)) return reply(400);

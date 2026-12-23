@@ -13,9 +13,11 @@ const singular = { clients: 'клиента', dogs: 'собаку' };
 const date = (value, options) => new Date(value).toLocaleString('ru-RU', options);
 const time = { hour: '2-digit', minute: '2-digit' };
 const day = { day: 'numeric', month: 'short' };
-const mobile = matchMedia('(max-width: 800px)');
+const mobile = matchMedia('(max-width: 900px)');
 let data, preview, selected, editing, timer;
 let tab = 'bookings', filter = 'all', busy = false;
+let setup = false;
+let expiresAt = 0, expiryTimer;
 
 for (const el of document.querySelectorAll('[data-brand]')) {
   el.append($('#logo').content.cloneNode(true));
@@ -34,15 +36,17 @@ function notice(message) {
   timer = setTimeout(() => { box.hidden = true; }, 4200);
 }
 
-async function request(action, payload = {}) {
+async function request(action, payload = {}, { restore = false } = {}) {
   const response = await fetch('/api/trainer', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, ...payload }), cache: 'no-store', signal: AbortSignal.timeout(20000),
   });
   if (response.status === 401) {
     if (action !== 'login') lock();
+    if (restore) return null;
     throw new Error(action === 'login' ? 'Проверьте пароль.' : 'Сеанс завершён. Войдите снова.');
   }
+  if (response.status === 422) throw new Error('Проверьте введённые данные. Новый пароль должен отличаться от временного.');
   if (response.status === 409) throw new Error('Проверьте контакт клиента и обновите список.');
   if (response.status === 429) throw new Error('Слишком много попыток. Попробуйте позже.');
   if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
@@ -51,8 +55,9 @@ async function request(action, payload = {}) {
   return response.json();
 }
 
-async function perform(task) {
+async function perform(task, getFocus) {
   if (busy) return;
+  const previous = document.activeElement;
   busy = true;
   $('#workspace').inert = $('#login').inert = $('#editForm').inert = true;
   document.body.classList.add('pending');
@@ -67,25 +72,59 @@ async function perform(task) {
     busy = false;
     $('#workspace').inert = $('#login').inert = $('#editForm').inert = false;
     document.body.classList.remove('pending');
+    checkExpiry();
+    if (!$('#gate').hidden && ((setup && !$('#loginError').textContent) || previous?.id === 'logout')) {
+      $('#password').focus();
+    } else {
+      (getFocus?.() || previous)?.focus({ preventScroll: true });
+    }
   }
 }
 
 function lock() {
+  clearTimeout(expiryTimer);
+  expiresAt = 0;
   data = selected = editing = null;
   $('#editor').close();
   for (const id of ['#editForm', '#list', '#detail', '#filters', '#badge']) $(id).replaceChildren();
   $('#search').value = '';
+  $('#search').dataset.previous = '';
   $('#workspace').hidden = true;
   $('#gate').hidden = false;
   $('#notice').hidden = true;
   $('#loginError').textContent = '';
   $('#password').type = 'password';
+  $('#password').value = '';
+  setSetup(false);
   $('#reveal').setAttribute('aria-pressed', 'false');
   $('#reveal').setAttribute('aria-label', 'Показать пароль');
 }
 
+function checkExpiry() {
+  if (!busy && expiresAt && Date.now() >= expiresAt) {
+    lock();
+    $('#loginError').textContent = 'Сеанс завершён. Войдите снова.';
+  }
+}
+document.addEventListener('visibilitychange', checkExpiry);
+window.addEventListener('pageshow', event => { if (event.persisted && !demo) location.reload(); });
+
+function setSetup(active) {
+  setup = active;
+  $('#setupFields').hidden = !active;
+  for (const id of ['#nextPassword', '#confirmPassword']) {
+    $(id).disabled = !active;
+    $(id).required = active;
+    $(id).value = '';
+  }
+  $('#loginSubmit span').textContent = active ? 'Сохранить пароль и войти' : 'Войти';
+}
+
 function openWorkspace(records) {
   data = records;
+  clearTimeout(expiryTimer);
+  expiresAt = !demo && Number.isFinite(records.expiresAt) ? records.expiresAt * 1000 : 0;
+  if (expiresAt) expiryTimer = setTimeout(checkExpiry, Math.max(0, expiresAt - Date.now()));
   $('#gate').hidden = true;
   $('#workspace').hidden = false;
   navigate('bookings');
@@ -102,8 +141,19 @@ $('#login').onsubmit = event => {
   perform(async () => {
     $('#loginError').textContent = '';
     const password = $('#password').value;
+    const nextPassword = $('#nextPassword').value;
+    if (setup && (nextPassword !== $('#confirmPassword').value || nextPassword.trim().length < 12 ||
+        new TextEncoder().encode(nextPassword).length > 72 || nextPassword === password)) {
+      $('#loginError').textContent = 'Пароли должны совпадать, отличаться от временного и содержать не менее 12 символов (до 72 байт).';
+      return;
+    }
     $('#password').value = '';
-    await request('login', { password });
+    const result = await request('login', { password, ...(setup ? { nextPassword } : {}) });
+    if (result.setup) {
+      setSetup(true);
+      return;
+    }
+    setSetup(false);
     openWorkspace(await request('load'));
   });
 };
@@ -144,11 +194,18 @@ function navigate(next, id) {
   selected = id;
   filter = 'all';
   $('#search').value = '';
+  $('#search').dataset.previous = '';
   $('#list').scrollTop = 0;
   $('#workspace').classList.toggle('viewing', Boolean(id));
   render();
   if (id) $('#list [aria-current]')?.scrollIntoView({ block: 'nearest' });
   if (mobile.matches) window.scrollTo(0, 0);
+}
+
+function selectedCard() {
+  return mobile.matches && !$('#workspace').classList.contains('viewing')
+    ? $('#list [aria-current]') || $('#search')
+    : $('#detail');
 }
 
 function results() {
@@ -163,7 +220,7 @@ function results() {
 }
 const owner = row => data.clients.find(c => c.id === row.client_id);
 const dogs = row => data.dogs.filter(d => d.client_id === row.id);
-const current = () => data[tab].find(r => r.id === selected);
+const current = () => data?.[tab].find(r => r.id === selected);
 
 function rowButton(row) {
   const { name, id, service, location, status, created_at } = row;
@@ -188,6 +245,8 @@ function render() {
   $('#badge').textContent = data.bookings.filter(b => b.status === 'new').length || '';
   for (const button of document.querySelectorAll('[data-tab]')) {
     button.setAttribute('aria-pressed', String(tab === button.dataset.tab));
+    if (tab === button.dataset.tab) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
   }
   $('#filters').hidden = !bookings;
   $('#filters').innerHTML = Object.entries(filters).map(([key, text]) =>
@@ -313,7 +372,7 @@ $('#editForm').onsubmit = event => {
     $('#editor').close();
     navigate(editing.table, saved.id);
     notice('Карточка сохранена');
-  });
+  }, () => $('#editor').open ? $('#editForm button.primary') : selectedCard());
 };
 
 $('#search').oninput = () => {
@@ -336,7 +395,8 @@ $('#detail').onchange = event => {
     await update({ table: tab, id: selected, fields: { status } });
     render();
     notice('Статус изменён');
-  });
+  }, () => current() && (filter === 'all' || filter === status) ? $('#status') :
+    $('#filters [aria-pressed=true]'));
 };
 
 document.addEventListener('click', event => {
@@ -347,7 +407,8 @@ document.addEventListener('click', event => {
   if (!data) return;
   if (action === 'copy') {
     const contact = current().contact || owner(current()).contact;
-    return navigator.clipboard?.writeText(contact).then(() => notice('Контакт скопирован'))
+    if (!navigator.clipboard) return notice('Скопируйте контакт вручную');
+    return navigator.clipboard.writeText(contact).then(() => notice('Контакт скопирован'))
       .catch(() => notice('Скопируйте контакт вручную'));
   }
   if (action === 'save') {
@@ -355,26 +416,34 @@ document.addEventListener('click', event => {
       await update({ table: tab, id: selected, fields: { notes: $('#notes').value } });
       render();
       notice('Заметка сохранена');
-    });
+    }, () => $('#notes'));
   }
   if (!next && !key && !id && !action && button.id !== 'add') return;
   if (!canLeave()) return;
-  if (next || action === 'reset') return navigate(next || tab);
-  if (target) return navigate(target, id);
+  if (next || action === 'reset') {
+    navigate(next || tab);
+    if (action === 'reset') $('#search').focus();
+    return;
+  }
+  if (target) {
+    navigate(target, id);
+    selectedCard().focus({ preventScroll: true });
+    return;
+  }
   if (key) {
     filter = key;
     selected = null;
     $('#list').scrollTop = 0;
-    return render();
+    render();
+    $('#filters [aria-pressed=true]').focus();
+    return;
   }
   if (id) {
     selected = id;
     $('#workspace').classList.add('viewing');
     render();
-    if (mobile.matches) {
-      window.scrollTo(0, 0);
-      $('#detail').focus({ preventScroll: true });
-    }
+    if (mobile.matches) window.scrollTo(0, 0);
+    selectedCard().focus({ preventScroll: true });
   }
   if (action === 'back') {
     $('#workspace').classList.remove('viewing');
@@ -389,11 +458,17 @@ document.addEventListener('click', event => {
       const row = await update({ action: 'link', table: tab, id: selected });
       navigate('clients', row.client_id);
       notice('Заявка связана с клиентом');
-    });
+    }, selectedCard);
   }
 });
 
 if (demo) {
   preview = await import('./demo.js');
   openWorkspace(preview.previewData());
+} else {
+  // The HttpOnly session cookie survives a refresh; no credentials are stored in JS.
+  await perform(async () => {
+    const records = await request('load', {}, { restore: true });
+    if (records) openWorkspace(records);
+  });
 }

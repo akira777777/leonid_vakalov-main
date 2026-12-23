@@ -41,8 +41,14 @@
         "image": "https://leonidvakalov.cloud/assets/real/og-cover.jpg",
         "description": "Mobile private dog training sessions in Belgrade and Novi Sad, sport refinement groups in an open park (BH, Academic Track, Academic Relay, Free-Gility), and a boutique mini-hotel with sport training.",
         "areaServed": [
-          { "@type": "City", "name": "Belgrade" },
-          { "@type": "City", "name": "Novi Sad" }
+          {
+            "@type": "City",
+            "name": "Belgrade"
+          },
+          {
+            "@type": "City",
+            "name": "Novi Sad"
+          }
         ],
         "priceRange": "1000 - 15000 RSD",
         "sameAs": [
@@ -57,24 +63,28 @@
           "itemListElement": [
             {
               "@type": "Offer",
+              "identifier": "singleSession",
               "name": "Mobile private session (Belgrade / Novi Sad)",
               "price": "3000",
               "priceCurrency": "RSD"
             },
             {
               "@type": "Offer",
+              "identifier": "basePack5",
               "name": "Base pack — 5 private sessions",
               "price": "15000",
               "priceCurrency": "RSD"
             },
             {
               "@type": "Offer",
+              "identifier": "groupSingle",
               "name": "Sport refinement groups (1 session)",
               "price": "1000",
               "priceCurrency": "RSD"
             },
             {
               "@type": "Offer",
+              "identifier": "hotelDay",
               "name": "Dog mini-hotel (1 day)",
               "price": "2000",
               "priceCurrency": "RSD"
@@ -118,9 +128,10 @@
   <div class="paper-grain" aria-hidden="true"></div>
 
   <!-- HEADER -->
+  <a class="skip-link" href="#mainContent" data-i18n="ui.skip">Skip to content</a>
   <header class="site-header" id="top">
     <div class="container header-inner">
-      <a href="#top" class="brand" aria-label="Leonid Vakalov Home">
+      <a href="#top" class="brand">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
             <path d="M4 37 10 21 9 5l12 10 8 2 4 6 8 3-4 7-11-1-4 7H8"/>
@@ -130,7 +141,7 @@
         <span class="brand-text" data-brand-name>LEONID VAKALOV</span>
       </a>
 
-      <nav class="main-nav" aria-label="Primary navigation">
+      <nav class="main-nav requires-js" aria-label="Main navigation" data-i18n-label="ui.navigation">
         <a href="#about" data-i18n="nav.about">About</a>
         <a href="#services" data-i18n="nav.services">Services</a>
         <a href="#instagram" data-i18n="nav.instagram">Photos & video</a>
@@ -139,13 +150,13 @@
         <a href="#pricing" data-i18n="nav.pricing">Pricing</a>
       </nav>
 
-      <div class="header-controls">
-        <div class="segmented" role="group" aria-label="Currency selector">
+      <div class="header-controls requires-js">
+        <div class="segmented" role="group" aria-label="Currency" data-i18n-label="ui.currency">
           <button type="button" class="seg-btn is-active" data-currency="RSD">RSD</button>
           <button type="button" class="seg-btn" data-currency="EUR">EUR</button>
         </div>
 
-        <div class="segmented" role="group" aria-label="Language selector">
+        <div class="segmented" role="group" aria-label="Language" data-i18n-label="ui.language">
           <button type="button" class="seg-btn" data-lang="ru">RU</button>
           <button type="button" class="seg-btn" data-lang="sr">SR</button>
           <button type="button" class="seg-btn is-active" data-lang="en">EN</button>
@@ -153,7 +164,7 @@
 
         <a href="#booking" class="btn btn-primary btn-sm header-cta" data-i18n="nav.book">Book Now</a>
 
-        <button type="button" class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Menu" aria-expanded="false">
+        <button type="button" class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Menu" data-i18n-label="ui.menu" aria-controls="mobileDrawer" aria-expanded="false">
           <span></span>
           <span></span>
         </button>
@@ -163,7 +174,7 @@
     <!-- Mobile drawer -->
     <div class="mobile-drawer" id="mobileDrawer" hidden>
       <div class="container mobile-drawer-inner">
-        <nav class="mobile-nav">
+        <nav class="mobile-nav" aria-label="Main navigation" data-i18n-label="ui.navigation">
           <a href="#about" data-i18n="nav.about">About</a>
           <a href="#services" data-i18n="nav.services">Services</a>
           <a href="#instagram" data-i18n="nav.instagram">Photos & video</a>
@@ -172,11 +183,11 @@
           <a href="#pricing" data-i18n="nav.pricing">Pricing</a>
         </nav>
         <div class="mobile-drawer-controls">
-          <div class="segmented" role="group" aria-label="Currency selector mobile">
+          <div class="segmented" role="group" aria-label="Currency" data-i18n-label="ui.currency">
             <button type="button" class="seg-btn is-active" data-currency="RSD">RSD</button>
             <button type="button" class="seg-btn" data-currency="EUR">EUR</button>
           </div>
-          <div class="segmented" role="group" aria-label="Language selector mobile">
+          <div class="segmented" role="group" aria-label="Language" data-i18n-label="ui.language">
             <button type="button" class="seg-btn" data-lang="ru">RU</button>
             <button type="button" class="seg-btn" data-lang="sr">SR</button>
             <button type="button" class="seg-btn is-active" data-lang="en">EN</button>
@@ -187,7 +198,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="mainContent" tabindex="-1">
     <!-- HERO -->
     <section class="hero">
       <div class="container">
@@ -207,7 +218,7 @@
 
             <div class="hero-actions">
               <a href="#booking" class="btn btn-primary btn-lg" data-i18n="hero.ctaPrimary">Find Your Program</a>
-              <a href="https://wa.me/381621976540" class="btn btn-outline btn-lg" id="heroDirectMessengerBtn" target="_blank" rel="noopener noreferrer">
+              <a href="https://wa.me/381621976540" class="hero-contact" id="heroDirectMessengerBtn" target="_blank" rel="noopener noreferrer">
                 <span data-i18n="hero.ctaSecondary">Message on WhatsApp</span>
                 <span class="arrow-icon" aria-hidden="true">→</span>
               </a>
@@ -218,7 +229,7 @@
             <div class="hero-photo-frame">
               <picture>
                 <source type="image/avif" srcset="/assets/real/hero-leonid-enhanced-768.avif 768w, /assets/real/hero-leonid-enhanced.avif 1344w" sizes="(max-width: 760px) 100vw, 84vw" />
-                <img src="/assets/real/hero-leonid-enhanced.jpg" alt="Leonid Vakalov playing with a Doberman in the park" loading="eager" width="1344" height="756" fetchpriority="high" />
+                <img src="/assets/real/hero-leonid-enhanced.jpg" data-i18n-alt="hero.alt" alt="Leonid Vakalov playing with a Doberman in the park" loading="eager" width="1344" height="756" fetchpriority="high" />
               </picture>
               <div class="hero-photo-scrim" aria-hidden="true"></div>
             </div>
@@ -231,17 +242,17 @@
         </div>
       </div>
     </section>
-    <div class="container hero-funnels" id="heroFunnels"></div>
+    <div class="container hero-funnels requires-js" id="heroFunnels"></div>
 
     <!-- TRUST STRIP -->
-    <section class="stats-strip">
+    <section class="stats-strip requires-js">
       <div class="container">
         <div class="stats-grid" id="statsGrid"></div>
       </div>
     </section>
 
     <!-- ABOUT LEONID VAKALOV -->
-    <section class="section" id="about">
+    <section class="section requires-js" id="about">
       <div class="container">
         <div class="about-grid reveal">
           <div class="about-copy">
@@ -261,7 +272,7 @@
             <div class="about-portrait-card">
               <picture>
                 <source type="image/avif" srcset="/assets/real/leonid-doberman-640.avif 640w, /assets/real/leonid-doberman.avif 1000w" sizes="auto, (max-width: 900px) 100vw, (max-width: 1260px) 48vw, 580px" />
-                <img src="/assets/real/leonid-doberman.jpg" alt="Leonid Vakalov training with a Doberman" loading="lazy" decoding="async" />
+                <img src="/assets/real/leonid-doberman.jpg" data-i18n-alt="ui.aboutAlt" alt="Leonid Vakalov training with a Doberman" loading="lazy" decoding="async" />
               </picture>
             </div>
             <div class="credentials-stack" id="credentialsStack"></div>
@@ -271,7 +282,7 @@
     </section>
 
     <!-- THREE SERVICES SHOWCASE -->
-    <section class="section section-sand" id="services">
+    <section class="section section-sand requires-js" id="services">
       <div class="container">
         <div class="section-head reveal">
           <span class="eyebrow" data-i18n="services.eyebrow"></span>
@@ -279,9 +290,9 @@
           <p class="section-lead" data-i18n="services.lead"></p>
         </div>
 
-        <div class="service-tabs reveal" id="serviceTabs" role="tablist"></div>
+        <div class="service-tabs reveal" id="serviceTabs" role="tablist" aria-label="Training services" data-i18n-label="ui.services"></div>
 
-        <div class="service-panel reveal" id="servicePanel">
+        <div class="service-panel reveal" id="servicePanel" role="tabpanel" tabindex="0">
           <div class="service-visual">
             <picture>
               <source type="image/avif" srcset="/assets/real/shepherd-park-640.avif 640w, /assets/real/shepherd-park.avif 1000w" sizes="auto, (max-width: 900px) 100vw, (max-width: 1260px) 48vw, 580px" />
@@ -312,7 +323,7 @@
     </section>
 
     <!-- LIVE INSTAGRAM SHOWCASE (@vakalovleonid) -->
-    <section class="section" id="instagram">
+    <section class="section requires-js" id="instagram">
       <div class="container">
         <div class="section-head section-head-split reveal">
           <div style="max-width: 700px;">
@@ -349,7 +360,7 @@
     </section>
 
     <!-- MINI-HOTEL TRANSPARENCY ("ANTI-FEAR" DARK EDITORIAL SECTION) -->
-    <section class="section section-dark" id="mini-hotel">
+    <section class="section section-dark requires-js" id="mini-hotel">
       <div class="container">
         <div class="section-head reveal">
           <span class="eyebrow eyebrow-warm" data-i18n="hotelDeep.eyebrow"></span>
@@ -370,7 +381,7 @@
             <div class="hotel-photo-card">
               <picture>
                 <source type="image/avif" srcset="/assets/mini-hotel-640.avif 640w, /assets/mini-hotel.avif 1100w" sizes="auto, (max-width: 900px) 100vw, (max-width: 1260px) 48vw, 580px" />
-                <img src="/assets/mini-hotel.jpg" alt="Boutique dog mini-hotel suite" loading="lazy" decoding="async" />
+                <img src="/assets/mini-hotel.jpg" data-i18n-alt="ui.hotelAlt" alt="Indoor space at the dog boarding mini-hotel" loading="lazy" decoding="async" />
               </picture>
             </div>
             <div class="pillars-stack" id="hotelPillars"></div>
@@ -382,7 +393,7 @@
     </section>
 
     <!-- HONEST BOUNDARIES: WHO WE WORK WITH / WHAT WE DON'T TAKE -->
-    <section class="section" id="method">
+    <section class="section requires-js" id="method">
       <div class="container">
         <div class="section-head reveal">
           <span class="eyebrow" data-i18n="method.eyebrow"></span>
@@ -411,7 +422,7 @@
     </section>
 
     <!-- TRANSPARENT PRICING -->
-    <section class="section section-sand" id="pricing">
+    <section class="section section-sand requires-js" id="pricing">
       <div class="container">
         <div class="section-head section-head-split reveal">
           <div>
@@ -425,10 +436,8 @@
               <span data-i18n="pricing.limitBadge"></span>
             </div>
             <div class="pricing-controls-row">
-              <button type="button" class="club-toggle-btn" id="clubDiscountToggle" aria-pressed="false">
-                <span data-i18n="pricing.clubToggle">Mini-Hotel Card · up to −10%</span>
-              </button>
-              <div class="segmented segmented-large" role="group" aria-label="Pricing currency switch">
+              <div id="pricingHotelTier"></div>
+              <div class="segmented segmented-large" role="group" aria-label="Pricing currency" data-i18n-label="ui.pricingCurrency">
                 <button type="button" class="seg-btn is-active" data-currency="RSD">RSD</button>
                 <button type="button" class="seg-btn" data-currency="EUR">EUR</button>
               </div>
@@ -453,7 +462,7 @@
     </section>
 
     <!-- LOCATION, OWN FIELD & REVIEWS -->
-    <section class="section" id="location">
+    <section class="section requires-js" id="location">
       <div class="container">
         <div class="section-head reveal">
           <span class="eyebrow" data-i18n="coverage.eyebrow"></span>
@@ -462,8 +471,8 @@
         </div>
 
         <div class="coverage-layout reveal">
-          <div class="corridor-map-card" aria-label="Belgrade - Open Park & Mini-Hotel - Novi Sad corridor diagram">
-            <svg viewBox="0 0 520 320" fill="none" xmlns="http://www.w3.org/2000/svg" class="corridor-svg">
+          <div class="corridor-map-card">
+            <svg viewBox="0 0 520 320" fill="none" xmlns="http://www.w3.org/2000/svg" class="corridor-svg" role="img" aria-label="Service area in and between Belgrade and Novi Sad" data-i18n-label="ui.mapLabel">
               <rect width="520" height="320" rx="16" fill="#102E2B"/>
               <path d="M-20 265 C90 240, 180 280, 290 225 C390 175, 450 200, 540 160" stroke="rgba(246,243,236,0.08)" stroke-width="1.2" fill="none"/>
               <path d="M-20 215 C110 185, 200 225, 310 165 C400 115, 460 135, 540 95" stroke="rgba(246,243,236,0.08)" stroke-width="1.2" fill="none"/>
@@ -473,17 +482,16 @@
               <path d="M115 95 L260 162 L405 230" stroke="#D6815D" stroke-width="2.5" stroke-dasharray="5 5"/>
               <circle cx="115" cy="95" r="26" fill="rgba(214,129,93,0.16)"/>
               <circle cx="115" cy="95" r="8" fill="#F6F3EC" stroke="#D6815D" stroke-width="3"/>
-              <text x="115" y="54" text-anchor="middle" fill="#F6F3EC" font-family="Manrope, sans-serif" font-size="13" font-weight="700">NOVI SAD</text>
-              <text x="115" y="136" text-anchor="middle" fill="rgba(246,243,236,0.68)" font-family="JetBrains Mono, monospace" font-size="10">MOBILE + GROUPS</text>
+              <text x="115" y="54" text-anchor="middle" fill="#F6F3EC" font-family="Manrope, sans-serif" font-size="13" font-weight="700" data-i18n="ui.map.0">NOVI SAD</text>
+              <text x="115" y="136" text-anchor="middle" fill="rgba(246,243,236,0.68)" font-family="JetBrains Mono, monospace" font-size="10" data-i18n="ui.map.1">MOBILE COACHING AND GROUPS</text>
               <circle cx="260" cy="162" r="38" fill="rgba(184,88,53,0.24)"/>
               <circle cx="260" cy="162" r="11" fill="#B85835" stroke="#F6F3EC" stroke-width="3"/>
-              <text x="260" y="114" text-anchor="middle" fill="#F6F3EC" font-family="Cormorant Garamond, serif" font-size="19" font-weight="600">OPEN PARK · MINI-HOTEL</text>
-              <text x="260" y="216" text-anchor="middle" fill="#E9B89F" font-family="JetBrains Mono, monospace" font-size="10">BH · TRACK · RELAY · FREE-GILITY</text>
+              <text x="260" y="114" text-anchor="middle" fill="#F6F3EC" font-family="Cormorant Garamond, serif" font-size="19" font-weight="600" data-i18n="ui.map.2">OPEN PARK · MINI-HOTEL</text>
+              <text x="260" y="216" text-anchor="middle" fill="#E9B89F" font-family="JetBrains Mono, monospace" font-size="10" data-i18n="ui.map.3">BH · TRACK · RELAY · FREE-GILITY</text>
               <circle cx="405" cy="230" r="30" fill="rgba(214,129,93,0.16)"/>
               <circle cx="405" cy="230" r="8" fill="#F6F3EC" stroke="#D6815D" stroke-width="3"/>
-              <text x="405" y="188" text-anchor="middle" fill="#F6F3EC" font-family="Manrope, sans-serif" font-size="13" font-weight="700">BEOGRAD</text>
-              <text x="405" y="276" text-anchor="middle" fill="rgba(246,243,236,0.68)" font-family="JetBrains Mono, monospace" font-size="10">MOBILE · CITY PROOFING</text>
-              <text x="28" y="295" fill="rgba(246,243,236,0.45)" font-family="JetBrains Mono, monospace" font-size="10">SERBIA · RU / SR / EN · BELGRADE &amp; NOVI SAD</text>
+              <text x="405" y="188" text-anchor="middle" fill="#F6F3EC" font-family="Manrope, sans-serif" font-size="13" font-weight="700" data-i18n="ui.map.4">BELGRADE</text>
+              <text x="405" y="276" text-anchor="middle" fill="rgba(246,243,236,0.68)" font-family="JetBrains Mono, monospace" font-size="10" data-i18n="ui.map.5">MOBILE COACHING</text>
             </svg>
           </div>
 
@@ -503,13 +511,23 @@
     <!-- 4-STEP INTERACTIVE BOOKING QUIZ -->
     <section class="section section-sand" id="booking">
       <div class="container">
-        <div class="quiz-shell reveal">
+        <noscript>
+          <h2 class="section-title">Book training or a boarding stay</h2>
+          <p class="section-lead">Message Leonid to choose a program or check your dates.</p>
+          <div class="fallback-actions">
+            <a class="btn btn-primary" href="https://wa.me/381621976540">Message on WhatsApp</a>
+            <nav aria-label="Language" data-i18n-label="ui.language">
+              <a href="/" lang="ru" hreflang="ru">Русский</a>
+              <a href="/sr/" lang="sr" hreflang="sr">Srpski</a>
+              <a href="/en/" lang="en" hreflang="en">English</a>
+            </nav>
+          </div>
+        </noscript>
+        <div class="quiz-shell reveal requires-js">
           <div class="quiz-intro">
             <span class="eyebrow" data-i18n="quiz.eyebrow"></span>
             <h2 class="section-title" data-i18n="quiz.title"></h2>
             <p class="section-lead" data-i18n="quiz.lead"></p>
-
-            <div class="direct-contacts-card" id="directContactsCard"></div>
           </div>
 
           <div class="quiz-card">
@@ -528,12 +546,13 @@
               <button type="button" class="btn btn-primary" id="quizNextBtn"></button>
             </div>
           </div>
+          <div class="direct-contacts-card" id="directContactsCard"></div>
         </div>
       </div>
     </section>
 
     <!-- FAQ -->
-    <section class="section" id="faq">
+    <section class="section requires-js" id="faq">
       <div class="container container-narrow">
         <div class="section-head reveal">
           <span class="eyebrow" data-i18n="faq.eyebrow"></span>
@@ -546,7 +565,7 @@
   </main>
 
   <!-- FOOTER -->
-  <footer class="site-footer">
+  <footer class="site-footer requires-js">
     <div class="container footer-grid">
       <div>
         <div class="footer-brand" data-brand-name>LEONID VAKALOV</div>
@@ -577,9 +596,6 @@
       <span class="mono-label">Belgrade · Novi Sad · Serbia</span>
     </div>
   </footer>
-
-  <!-- FLOATING QUICK MESSENGER BAR -->
-  <div class="floating-bar" id="floatingBar" aria-label="Quick contact messengers"></div>
 
   <script type="module" src="/tracking.js"></script>
   <script type="module" src="/app.js"></script>

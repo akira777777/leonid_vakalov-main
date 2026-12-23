@@ -37,6 +37,8 @@ export const SITE_CONFIG = {
     groupSingle: 1000,     // Группа спортивного совершенствования / занятие (коррекция от числа участников)
     hotelDay: 2000,        // Мини-гостиница / сутки
   },
+  // Repeat-guest discounts apply only to boarding, not training.
+  hotelDiscounts: { second: 5, repeat: 10 },
 
   // Фото, локальные MP4 и Reels с указанием источника.
   gallery: [

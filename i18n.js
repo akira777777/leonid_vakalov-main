@@ -3,11 +3,30 @@
  * (@vakalovleonid / @Leonic66 / @montedog): инструктор по дрессировке и спорту с собаками,
  * основатель «Фаст-трек», классическая школа дрессировки и экспертиза по породам, Белград и Нови-Сад.
  */
-export const TRANSLATIONS = {
+import { renderTariffCopy } from './pricing.js';
+
+const TRANSLATION_TEMPLATES = {
   ru: {
+    ui: {
+      directContact: "Связаться напрямую",
+      telegramGroup: "Группа в Telegram",
+      facebookGroup: "Группа в Facebook",
+      fiveStars: "5 звёзд из 5",
+      skip: "К содержанию",
+      navigation: "Основное меню",
+      menu: "Меню",
+      currency: "Валюта",
+      language: "Язык",
+      pricingCurrency: "Валюта тарифов",
+      services: "Виды занятий",
+      aboutAlt: "Леонид Вакалов с доберманом на тренировке",
+      hotelAlt: "Помещение мини-гостиницы для собак",
+      mapLabel: "Зоны работы в Белграде, Нови-Саде и между ними",
+      map: ["НОВИ-САД", "ВЫЕЗД И ГРУППЫ", "ПАРК · МИНИ-ГОСТИНИЦА", "BH · ТРЕК · ЭСТАФЕТА · ФРИ-ДЖИЛИТИ", "БЕЛГРАД", "ВЫЕЗДНЫЕ ЗАНЯТИЯ"],
+    },
     meta: {
       title: 'Леонид Вакалов — Инструктор по дрессировке и спорту с собаками · Белград и Нови-Сад',
-      description: 'Управляемая собака в городе и партнёр в спорте. Выездные занятия в Белграде и Нови-Саде (3 000 RSD / база 5 занятий 15 000 RSD), группы спортивного совершенствования в открытом парке без забора (BH, академический трек, академическая эстафета, фри-джилити) и камерная мини-гостиница. RU / SR / EN.',
+      description: 'Управляемая собака в городе и партнёр в спорте. Выездные занятия в Белграде и Нови-Саде ({tariff:singleSession} / база 5 занятий {tariff:basePack5}), группы спортивного совершенствования в открытом парке без забора (BH, академический трек, академическая эстафета, фри-джилити) и мини-гостиница. RU / SR / EN.',
     },
     nav: {
       about: 'Об инструкторе',
@@ -34,7 +53,7 @@ export const TRANSLATIONS = {
       ],
     },
     stats: [
-      { value: '15 000 RSD', label: 'Базовый курс из 5 индивидуальных занятий (3 000 RSD за занятие)', wide: false },
+      { value: '{tariff:basePack5}', label: 'Базовый курс из 5 индивидуальных занятий ({tariff:basePackUnit} за занятие)', wide: false },
       { value: '«Разговорный клуб»', label: 'Группа спортивного совершенствования позволяет сохранять и улучшать навыки, полученные на индивидуальных занятиях, в спортивно-игровом формате («разговорный клуб»).', wide: true },
     ],
     about: {
@@ -56,9 +75,9 @@ export const TRANSLATIONS = {
       title: 'От спокойной городской прогулки до спортивного партнёрства',
       lead: 'Все программы строятся на понимании типа нервной системы (ВНД), высокой мотивации и вовлечённости владельца.',
       tabs: [
-        { id: 'mobile', label: '01 · Выездной тренер' },
-        { id: 'groups', label: '02 · Группы спортивного совершенствования' },
-        { id: 'hotel', label: '03 · Мини-гостиница + спорт' },
+        { id: 'mobile', label: '· Выездной тренер' },
+        { id: 'groups', label: '· Группы спортивного совершенствования' },
+        { id: 'hotel', label: '· Мини-гостиница + спорт' },
       ],
       items: {
         mobile: {
@@ -75,7 +94,7 @@ export const TRANSLATIONS = {
           cta: 'Записаться на послушание',
           imageAlt: 'Индивидуальная городская тренировка собаки на провисшем поводке',
           metricLabel: 'База · 5 занятий',
-          metricValue: '15 000 RSD',
+          metricValue: '{tariff:basePack5}',
         },
         groups: {
           tag: 'После курса послушания · «Разговорный клуб» · 4–6 собак',
@@ -125,6 +144,10 @@ export const TRANSLATIONS = {
       prev: "Назад",
       next: "Вперёд",
       close: "Закрыть",
+      video: 'Видео',
+      openSource: 'Открыть в {platform}',
+      externalVideo: 'Ролик доступен у источника.',
+      unavailable: 'Не удалось воспроизвести видео. Его можно открыть у источника.',
       followCta: 'Instagram @vakalovleonid',
       tgGroupCta: 'TG-группа @montedog',
       fbCta: 'Facebook',
@@ -172,13 +195,15 @@ export const TRANSLATIONS = {
       lead: 'Честные цены сразу на сайте. Выбирайте удобную валюту отображения — расчёт ведётся в сербских динарах.',
       limitBadge: 'Индивидуальный формат · Белград & Нови-Сад · RU / SR / EN',
       popularBadge: 'Рекомендуемый старт',
-      clubToggle: 'Карта гостиницы · до −10%',
+      clubToggle: 'Карта гостиницы · до −{discount:repeat}',
+      hotelTierLabel: 'Визит в мини-гостиницу',
+      hotelTiers: { first: 'Первый визит', second: 'Второй визит · −{discount:second}', repeat: 'Третий и далее · −{discount:repeat}' },
       clubBannerTag: 'Программа лояльности мини-гостиницы',
-      clubBannerTitle: 'Клубная карта мини-гостиницы — −5% и −10%',
-      clubBannerText: 'Действует только на проживание в мини-гостинице (на дрессировку не распространяется): повторный (2-й) визит — скидка 5% (1 900 RSD/сут.), с 3-го визита и далее — максимальная скидка 10% (1 800 RSD/сут.).',
+      clubBannerTitle: 'Клубная карта мини-гостиницы — −{discount:second} и −{discount:repeat}',
+      clubBannerText: 'Действует только на проживание в мини-гостинице (на дрессировку не распространяется): повторный (2-й) визит — скидка {discount:second} ({tariff:hotelSecond}/сут.), с 3-го визита и далее — максимальная скидка {discount:repeat} ({tariff:hotelRepeat}/сут.).',
       clubCta: 'Запросить карту гостя',
       clubCardOpen: 'Открыть карту с QR →',
-      clubQuizNote: 'Интересует клубная карта мини-гостиницы (накопительная скидка −5% / −10%)',
+      clubQuizNote: 'Интересует клубная карта мини-гостиницы (накопительная скидка −{discount:second} / −{discount:repeat})',
       cards: [
         {
           id: 'single',
@@ -246,11 +271,11 @@ export const TRANSLATIONS = {
     coverage: {
       eyebrow: 'География и формат работы',
       title: 'Белград, Нови-Сад и открытый парк',
-      lead: 'Выездные занятия проходят в вашем районе, группы спортивного совершенствования — в парке на неогороженном участке среди живых раздражителей, а мини-гостиница принимает собак в спокойной камерной обстановке.',
+      lead: 'Выездные занятия проходят в вашем районе, группы спортивного совершенствования — в парке среди живых раздражителей, а мини-гостиница принимает собак в спокойной камерной обстановке.',
       zones: [
         { city: 'Белград', areas: 'Врачар, Стари-Град, Новый Белград, Земун, Вождовац, Дединье, Сеньяк и пригороды', note: 'Выезд на дом и в городские парки' },
         { city: 'Нови-Сад', areas: 'Центр, Лиман, Грбавица, Телеп, Петроварадин, Сремска-Каменица, Фрушка-Гора', note: 'Выезд и городская практика' },
-        { city: 'Открытый парк & мини-гостиница', areas: 'Группы без забора (BH, академический трек, академическая эстафета, фри-джилити) + камерная мини-гостиница на 4–6 собак', note: 'Реальная среда · Без «тепличных» условий' },
+        { city: 'Открытый парк & мини-гостиница', areas: 'Группы без забора (BH, академический трек, академическая эстафета, фри-джилити) + мини-гостиница на 4–6 собак', note: 'Реальная среда · Без «тепличных» условий' },
       ],
       reviewsTitle: 'Опыт владельцев в Сербии',
       reviewsLink: 'Смотреть отзывы и кейсы в @vakalovleonid →',
@@ -275,6 +300,7 @@ export const TRANSLATIONS = {
         sending: 'Отправляем…',
         sent: 'Заявка получена. Дождитесь ответа Леонида, чтобы согласовать время.',
         invalid: 'Укажите имя и номер телефона или имя пользователя Telegram с @.',
+        noteTooLong: 'Сократите комментарий: вместе с датами он должен занимать не более 1000 символов.',
         failed: 'Не удалось подтвердить отправку. Попробуйте ещё раз или напишите в мессенджер.',
         limited: 'Слишком много заявок. Попробуйте позже или напишите в мессенджер.',
       },
@@ -284,9 +310,9 @@ export const TRANSLATIONS = {
         {
           question: 'Какое направление вам интересно?',
           options: [
-            { value: 'Выездной тренер (1 занятие 3 000 RSD / база 5 занятий 15 000 RSD)', label: 'Выездной тренер', desc: '1 занятие 3 000 RSD или база 5 занятий 15 000 RSD' },
-            { value: 'Группы спортивного совершенствования (1 000 RSD / занятие · BH, трек, эстафета, фри-джилити)', label: 'Группы спортивного совершенствования', desc: '1 000 RSD / занятие · BH · трек · эстафета · фри-джилити' },
-            { value: 'Мини-гостиница (2 000 RSD / сутки) + спортивная дрессировка', label: 'Мини-гостиница + спорт', desc: '2 000 RSD / сутки + занятия по программе' },
+            { value: 'Выездной тренер (1 занятие {tariff:singleSession} / база 5 занятий {tariff:basePack5})', label: 'Выездной тренер', desc: '1 занятие {tariff:singleSession} или база 5 занятий {tariff:basePack5}' },
+            { value: 'Группы спортивного совершенствования ({tariff:groupSingle} / занятие · BH, трек, эстафета, фри-джилити)', label: 'Группы спортивного совершенствования', desc: '{tariff:groupSingle} / занятие · BH · трек · эстафета · фри-джилити' },
+            { value: 'Мини-гостиница ({tariff:hotelDay} / сутки) + спортивная дрессировка', label: 'Мини-гостиница + спорт', desc: '{tariff:hotelDay} / сутки + занятия по программе' },
             { value: 'Нужна консультация по выбору программы', label: 'Помочь выбрать', desc: 'Расскажу про собаку — подскажете оптимальный путь' },
           ],
         },
@@ -357,7 +383,7 @@ export const TRANSLATIONS = {
       emptyHint: 'Выберите дату заезда и выезда в календаре',
       pickCheckoutHint: 'Теперь выберите дату выезда',
       notSelected: 'Не выбрано',
-      rateNote: 'Базовый тариф передержки · точное наличие мест подтверждает Леонид',
+      rateNote: 'Расчёт за сутки · скидку и наличие мест подтверждает Леонид',
       clearBtn: 'Очистить даты',
       bookBtn: 'Забронировать выбранные даты',
       bookBtnDefault: 'Перейти к бронированию передержки',
@@ -367,7 +393,7 @@ export const TRANSLATIONS = {
       eyebrow: 'Частые вопросы',
       title: 'Ответы до первой встречи',
       items: [
-        { q: 'Что входит в базовый пакет за 15 000 RSD?', a: 'Пять индивидуальных занятий по 60 минут (3 000 RSD за занятие), персональный план работы с учётом типа ВНД вашей собаки, домашние задания и связь в Telegram (@Leonic66) между уроками.' },
+        { q: 'Что входит в базовый пакет за {tariff:basePack5}?', a: 'Пять индивидуальных занятий по 60 минут ({tariff:basePackUnit} за занятие), персональный план работы с учётом типа ВНД вашей собаки, домашние задания и связь в Telegram (@Leonic66) между уроками.' },
         { q: 'Почему группы спортивного совершенствования проходят в открытом парке без забора?', a: 'Потому что настоящая управляемость проверяется не за забором, а среди реальных прохожих, других собак и запахов. Так навыки сразу работают в ваших ежедневных прогулках.' },
         { q: 'Что входит в группы спортивного совершенствования?', a: 'Четыре спортивных направления: BH, академический трек, академическая эстафета и фри-джилити. Программа подходит любой здоровой собаке с интересом к движению и работе с проводником.' },
         { q: 'Берёте ли вы в работу маленькие породы?', a: 'Да. Например, у нас в Instagram есть 5-летний чихуахуа Люцик, который с удовольствием начал подготовку по BH и мини-аджилити. Главное — мотивация собаки и вовлечённость владельца.' },
@@ -382,15 +408,29 @@ export const TRANSLATIONS = {
       rights: 'Все права защищены.',
       note: 'Выездной тренер · Группы спортивного совершенствования (BH, трек, эстафета, фри-джилити) · Мини-гостиница',
     },
-    floatingBar: {
-      label: 'Написать Леониду:',
-    },
   },
 
   sr: {
+    ui: {
+      directContact: "Direktan kontakt",
+      telegramGroup: "Telegram grupa",
+      facebookGroup: "Facebook grupa",
+      fiveStars: "5 od 5 zvezdica",
+      skip: "Pređi na sadržaj",
+      navigation: "Glavna navigacija",
+      menu: "Meni",
+      currency: "Valuta",
+      language: "Jezik",
+      pricingCurrency: "Valuta cenovnika",
+      services: "Vrste treninga",
+      aboutAlt: "Leonid Vakalov sa dobermanom na treningu",
+      hotelAlt: "Prostor mini-pansiona za pse",
+      mapLabel: "Područje rada u Beogradu, Novom Sadu i između njih",
+      map: ["NOVI SAD", "DOLAZAK I GRUPE", "PARK · MINI-PANSION", "BH · TREK · ŠTAFETA · FRI-DŽILITI", "BEOGRAD", "DOLAZAK NA ADRESU"],
+    },
     meta: {
       title: 'Leonid Vakalov — Instruktor za dresuru i sport sa psima · Beograd i Novi Sad',
-      description: 'Pouzdan pas u gradu i partner u sportu. Privatni časovi u Beogradu i Novom Sadu (3.000 RSD / osnovni paket 5 časova 15.000 RSD), grupe sportskog usavršavanja u otvorenom parku bez ograde (BH, akademski trek, akademska štafeta, fri-džiliti) i kamerni mini-pansion. SR / RU / EN.',
+      description: 'Pouzdan pas u gradu i partner u sportu. Privatni časovi u Beogradu i Novom Sadu ({tariff:singleSession} / osnovni paket 5 časova {tariff:basePack5}), grupe sportskog usavršavanja u otvorenom parku bez ograde (BH, akademski trek, akademska štafeta, fri-džiliti) i kamerni mini-pansion. SR / RU / EN.',
     },
     nav: {
       about: 'O instruktoru',
@@ -417,7 +457,7 @@ export const TRANSLATIONS = {
       ],
     },
     stats: [
-      { value: '15.000 RSD', label: 'Osnovni paket od 5 individualnih časova (3.000 RSD po času)', wide: false },
+      { value: '{tariff:basePack5}', label: 'Osnovni paket od 5 individualnih časova ({tariff:basePackUnit} po času)', wide: false },
       { value: '„Konverzacijski klub“', label: 'Grupa sportskog usavršavanja omogućava očuvanje i unapređenje veština stečenih na individualnim časovima u sportsko-igračkom formatu („konverzacijski klub“).', wide: true },
     ],
     about: {
@@ -439,9 +479,9 @@ export const TRANSLATIONS = {
       title: 'Od mirne gradske šetnje do sportskog partnerstva',
       lead: 'Svaki program zasniva se na razumevanju tipa nervnog sistema psa, snažnoj motivaciji i aktivnom učešću vlasnika.',
       tabs: [
-        { id: 'mobile', label: '01 · Dolazak na adresu' },
-        { id: 'groups', label: '02 · Grupe sportskog usavršavanja' },
-        { id: 'hotel', label: '03 · Mini-pansion + sport' },
+        { id: 'mobile', label: '· Dolazak na adresu' },
+        { id: 'groups', label: '· Grupe sportskog usavršavanja' },
+        { id: 'hotel', label: '· Mini-pansion + sport' },
       ],
       items: {
         mobile: {
@@ -458,7 +498,7 @@ export const TRANSLATIONS = {
           cta: 'Zakaži individualni čas',
           imageAlt: 'Individualni trening psa u gradu na opuštenom povocu',
           metricLabel: 'Osnova · 5 časova',
-          metricValue: '15.000 RSD',
+          metricValue: '{tariff:basePack5}',
         },
         groups: {
           tag: 'Posle kursa poslušnosti · „Konverzacijski klub“ · 4–6 pasa',
@@ -508,6 +548,10 @@ export const TRANSLATIONS = {
       prev: "Prethodno",
       next: "Sledeće",
       close: "Zatvori",
+      video: 'Video',
+      openSource: 'Otvori na {platform}',
+      externalVideo: 'Snimak je dostupan na izvornoj stranici.',
+      unavailable: 'Video nije mogao da se reprodukuje. Možete ga otvoriti na izvornoj stranici.',
       followCta: 'Instagram @vakalovleonid',
       tgGroupCta: 'TG grupa @montedog',
       fbCta: 'Facebook',
@@ -555,13 +599,15 @@ export const TRANSLATIONS = {
       lead: 'Transparentne cene odmah na sajtu. Izaberite valutu prikaza — obračun se vrši u dinarima.',
       limitBadge: 'Individualan pristup · Beograd & Novi Sad · SR / RU / EN',
       popularBadge: 'Preporučeni start',
-      clubToggle: 'Kartica pansiona · do −10%',
+      clubToggle: 'Kartica pansiona · do −{discount:repeat}',
+      hotelTierLabel: 'Boravak u mini-pansionu',
+      hotelTiers: { first: 'Prvi boravak', second: 'Drugi boravak · −{discount:second}', repeat: 'Treći i naredni · −{discount:repeat}' },
       clubBannerTag: 'Program lojalnosti mini-pansiona',
-      clubBannerTitle: 'Klubska kartica mini-pansiona — −5% i −10%',
-      clubBannerText: 'Važi isključivo za boravak u mini-pansionu (ne važi za dresuru): 2. boravak — popust 5% (1.900 RSD/dan), od 3. boravka i nadalje — maksimalni popust 10% (1.800 RSD/dan).',
+      clubBannerTitle: 'Klubska kartica mini-pansiona — −{discount:second} i −{discount:repeat}',
+      clubBannerText: 'Važi isključivo za boravak u mini-pansionu (ne važi za dresuru): 2. boravak — popust {discount:second} ({tariff:hotelSecond}/dan), od 3. boravka i nadalje — maksimalni popust {discount:repeat} ({tariff:hotelRepeat}/dan).',
       clubCta: 'Pitaj za karticu gosta',
       clubCardOpen: 'Otvori karticu sa QR →',
-      clubQuizNote: 'Zanima me klubska kartica za mini-pansion (popust −5% / −10%)',
+      clubQuizNote: 'Zanima me klubska kartica za mini-pansion (popust −{discount:second} / −{discount:repeat})',
       cards: [
         {
           id: 'single',
@@ -658,6 +704,7 @@ export const TRANSLATIONS = {
         sending: 'Slanje…',
         sent: 'Upit je primljen. Sačekajte Leonidov odgovor da biste dogovorili termin.',
         invalid: 'Unesite ime i broj telefona ili korisničko ime na Telegramu sa znakom @.',
+        noteTooLong: 'Skratite napomenu: zajedno sa datumima može imati najviše 1000 znakova.',
         failed: 'Slanje nije potvrđeno. Pokušajte ponovo ili pošaljite poruku preko aplikacije.',
         limited: 'Previše upita. Pokušajte kasnije ili pošaljite poruku preko aplikacije.',
       },
@@ -667,9 +714,9 @@ export const TRANSLATIONS = {
         {
           question: 'Koja usluga vas zanima?',
           options: [
-            { value: 'Privatni dreser (1 čas 3.000 RSD / osnovni paket 5 časova 15.000 RSD)', label: 'Privatni dreser', desc: '1 čas 3.000 RSD ili paket 5 časova 15.000 RSD' },
-            { value: 'Grupe sportskog usavršavanja (1.000 RSD / čas · BH, trek, štafeta, fri-džiliti)', label: 'Grupe sportskog usavršavanja', desc: '1.000 RSD / čas · BH · trek · štafeta · fri-džiliti' },
-            { value: 'Mini-pansion (2.000 RSD / dan) + sportska dresura', label: 'Mini-pansion + sport', desc: '2.000 RSD / dan + treninzi po programu' },
+            { value: 'Privatni dreser (1 čas {tariff:singleSession} / osnovni paket 5 časova {tariff:basePack5})', label: 'Privatni dreser', desc: '1 čas {tariff:singleSession} ili paket 5 časova {tariff:basePack5}' },
+            { value: 'Grupe sportskog usavršavanja ({tariff:groupSingle} / čas · BH, trek, štafeta, fri-džiliti)', label: 'Grupe sportskog usavršavanja', desc: '{tariff:groupSingle} / čas · BH · trek · štafeta · fri-džiliti' },
+            { value: 'Mini-pansion ({tariff:hotelDay} / dan) + sportska dresura', label: 'Mini-pansion + sport', desc: '{tariff:hotelDay} / dan + treninzi po programu' },
             { value: 'Potrebna mi je preporuka programa', label: 'Pomoć pri izboru', desc: 'Opisaću psa — predložite najbolji format' },
           ],
         },
@@ -740,7 +787,7 @@ export const TRANSLATIONS = {
       emptyHint: 'Izaberite datum dolaska i odlaska u kalendaru',
       pickCheckoutHint: 'Sada izaberite datum odlaska',
       notSelected: 'Nije izabrano',
-      rateNote: 'Osnovna tarifa pansiona · tačnu raspoloživost potvrđuje Leonid',
+      rateNote: 'Cena po danu · popust i raspoloživost potvrđuje Leonid',
       clearBtn: 'Obriši datume',
       bookBtn: 'Rezerviši izabrane datume',
       bookBtnDefault: 'Pređi na rezervaciju pansiona',
@@ -750,7 +797,7 @@ export const TRANSLATIONS = {
       eyebrow: 'Česta pitanja',
       title: 'Odgovori pre prvog susreta',
       items: [
-        { q: 'Šta uključuje osnovni paket od 15.000 RSD?', a: 'Pet individualnih časova po 60 minuta (3.000 RSD po času), plan rada prilagođen tipu nervnog sistema (VND) vašeg psa, domaće vežbe i podršku na Telegramu (@Leonic66) između časova.' },
+        { q: 'Šta uključuje osnovni paket od {tariff:basePack5}?', a: 'Pet individualnih časova po 60 minuta ({tariff:basePackUnit} po času), plan rada prilagođen tipu nervnog sistema (VND) vašeg psa, domaće vežbe i podršku na Telegramu (@Leonic66) između časova.' },
         { q: 'Zašto se grupe sportskog usavršavanja održavaju u otvorenom parku bez ograde?', a: 'Zato što se prava pouzdanost ne gradi iza ograde, već među stvarnim prolaznicima, drugim psima i mirisima. Tako naučeno odmah radi u svakodnevnim šetnjama.' },
         { q: 'Koje discipline obuhvataju grupe sportskog usavršavanja?', a: 'Četiri sportske discipline: BH, akademski trek, akademska štafeta i fri-džiliti. Program odgovara svakom zdravom psu koji voli kretanje i saradnju sa vodičem.' },
         { q: 'Da li radite i sa malim rasama?', a: 'Da. Na Instagramu možete videti petogodišnju čivavu Ljucika koji uspešno kreće u BH i mini-agiliti. Presudna je želja psa i vlasnika za radom.' },
@@ -765,15 +812,29 @@ export const TRANSLATIONS = {
       rights: 'Sva prava zadržana.',
       note: 'Privatni dreser · Grupe sportskog usavršavanja (BH, trek, štafeta, fri-džiliti) · Mini-pansion',
     },
-    floatingBar: {
-      label: 'Piši Leonidu:',
-    },
   },
 
   en: {
+    ui: {
+      directContact: "Get in touch",
+      telegramGroup: "Telegram group",
+      facebookGroup: "Facebook group",
+      fiveStars: "5 out of 5 stars",
+      skip: "Skip to content",
+      navigation: "Main navigation",
+      menu: "Menu",
+      currency: "Currency",
+      language: "Language",
+      pricingCurrency: "Pricing currency",
+      services: "Training services",
+      aboutAlt: "Leonid Vakalov training with a Doberman",
+      hotelAlt: "Indoor space at the dog boarding mini-hotel",
+      mapLabel: "Service area in and between Belgrade and Novi Sad",
+      map: ["NOVI SAD", "MOBILE COACHING AND GROUPS", "OPEN PARK · MINI-HOTEL", "BH · TRACK · RELAY · FREE-GILITY", "BELGRADE", "MOBILE COACHING"],
+    },
     meta: {
       title: 'Leonid Vakalov — Dog Training & Sport Instructor · Belgrade & Novi Sad',
-      description: 'Reliable dog in the city and partner in sport. Mobile private coaching in Belgrade & Novi Sad (3,000 RSD / 5-session base pack 15,000 RSD), sport refinement groups in an open unfenced park (BH, Academic Track, Academic Relay, Free-Gility), and boutique sport mini-hotel. EN / SR / RU.',
+      description: 'Reliable dog in the city and partner in sport. Mobile private coaching in Belgrade & Novi Sad ({tariff:singleSession} / 5-session base pack {tariff:basePack5}), sport refinement groups in an open unfenced park (BH, Academic Track, Academic Relay, Free-Gility), and boutique sport mini-hotel. EN / SR / RU.',
     },
     nav: {
       about: 'About',
@@ -800,7 +861,7 @@ export const TRANSLATIONS = {
       ],
     },
     stats: [
-      { value: '15,000 RSD', label: 'Base pack of 5 private sessions (3,000 RSD per session)', wide: false },
+      { value: '{tariff:basePack5}', label: 'Base pack of 5 private sessions ({tariff:basePackUnit} per session)', wide: false },
       { value: '“Speaking Club”', label: 'Sport refinement groups let you maintain and sharpen skills gained in private sessions through a playful sport format — like a speaking club for you and your dog.', wide: true },
     ],
     about: {
@@ -822,9 +883,9 @@ export const TRANSLATIONS = {
       title: 'From calm city walks to true sport partnership',
       lead: 'Every track is built around your dog’s nervous-system type, genuine motivation, and active owner participation.',
       tabs: [
-        { id: 'mobile', label: '01 · Mobile Private Coach' },
-        { id: 'groups', label: '02 · Sport Refinement Groups' },
-        { id: 'hotel', label: '03 · Sport Mini-Hotel' },
+        { id: 'mobile', label: '· Mobile Private Coach' },
+        { id: 'groups', label: '· Sport Refinement Groups' },
+        { id: 'hotel', label: '· Sport Mini-Hotel' },
       ],
       items: {
         mobile: {
@@ -841,7 +902,7 @@ export const TRANSLATIONS = {
           cta: 'Book Private Session',
           imageAlt: 'Private city dog training on a loose leather leash',
           metricLabel: 'Base · 5 Sessions',
-          metricValue: '15,000 RSD',
+          metricValue: '{tariff:basePack5}',
         },
         groups: {
           tag: 'After Obedience Basics · “Speaking Club” · 4–6 Dogs',
@@ -891,6 +952,10 @@ export const TRANSLATIONS = {
       prev: "Previous",
       next: "Next",
       close: "Close",
+      video: 'Video',
+      openSource: 'Open on {platform}',
+      externalVideo: 'Watch the video at its source.',
+      unavailable: 'This video could not play. You can open it at its source.',
       followCta: 'Instagram @vakalovleonid',
       tgGroupCta: 'TG Group @montedog',
       fbCta: 'Facebook',
@@ -938,13 +1003,15 @@ export const TRANSLATIONS = {
       lead: 'Upfront pricing right on the page. Toggle your preferred display currency anytime.',
       limitBadge: 'Personal coaching · Belgrade & Novi Sad · EN / SR / RU',
       popularBadge: 'Recommended Start',
-      clubToggle: 'Mini-Hotel Card · up to −10%',
+      clubToggle: 'Mini-Hotel Card · up to −{discount:repeat}',
+      hotelTierLabel: 'Mini-hotel stay',
+      hotelTiers: { first: 'First stay', second: 'Second stay · −{discount:second}', repeat: 'Third and later · −{discount:repeat}' },
       clubBannerTag: 'Mini-Hotel Loyalty Program',
-      clubBannerTitle: 'Mini-Hotel Club Card — 5% & 10% Off',
-      clubBannerText: 'Applies exclusively to mini-hotel boarding stays (not training): 2nd stay gets 5% off (1,900 RSD/day), 3rd stay and beyond gets the maximum 10% off (1,800 RSD/day).',
+      clubBannerTitle: 'Mini-Hotel Club Card — {discount:second} & {discount:repeat} Off',
+      clubBannerText: 'Applies exclusively to mini-hotel boarding stays (not training): 2nd stay gets {discount:second} off ({tariff:hotelSecond}/day), 3rd stay and beyond gets the maximum {discount:repeat} off ({tariff:hotelRepeat}/day).',
       clubCta: 'Ask About Guest Card',
       clubCardOpen: 'Open Card with QR →',
-      clubQuizNote: 'Interested in the Mini-Hotel Club Card (5% / 10% repeat-stay discount)',
+      clubQuizNote: 'Interested in the Mini-Hotel Club Card ({discount:second} / {discount:repeat} repeat-stay discount)',
       cards: [
         {
           id: 'single',
@@ -1041,6 +1108,7 @@ export const TRANSLATIONS = {
         sending: 'Sending…',
         sent: 'Inquiry received. Please wait for Leonid to confirm a time with you.',
         invalid: 'Enter your name and a phone number or Telegram username starting with @.',
+        noteTooLong: 'Shorten your note: including boarding dates, it can contain up to 1000 characters.',
         failed: 'We could not confirm delivery. Try again or use a messaging app.',
         limited: 'Too many requests. Try later or use a messaging app.',
       },
@@ -1050,9 +1118,9 @@ export const TRANSLATIONS = {
         {
           question: 'Which service fits your goal?',
           options: [
-            { value: 'Private Mobile Trainer (3,000 RSD / 5-session base pack 15,000 RSD)', label: 'Private Mobile Trainer', desc: '3,000 RSD / session or 15,000 RSD base 5-pack' },
-            { value: 'Sport Refinement Groups (1,000 RSD / class · BH, Track, Relay, Free-Gility)', label: 'Sport Refinement Groups', desc: '1,000 RSD / class · BH · Track · Relay · Free-Gility' },
-            { value: 'Mini-Hotel (2,000 RSD / day) + sport training', label: 'Sport Mini-Hotel', desc: '2,000 RSD / day + training per program' },
+            { value: 'Private Mobile Trainer ({tariff:singleSession} / 5-session base pack {tariff:basePack5})', label: 'Private Mobile Trainer', desc: '{tariff:singleSession} / session or {tariff:basePack5} base 5-pack' },
+            { value: 'Sport Refinement Groups ({tariff:groupSingle} / class · BH, Track, Relay, Free-Gility)', label: 'Sport Refinement Groups', desc: '{tariff:groupSingle} / class · BH · Track · Relay · Free-Gility' },
+            { value: 'Mini-Hotel ({tariff:hotelDay} / day) + sport training', label: 'Sport Mini-Hotel', desc: '{tariff:hotelDay} / day + training per program' },
             { value: 'Not sure yet — need a recommendation', label: 'Help Me Choose', desc: 'Tell me about your dog and I’ll suggest the best fit' },
           ],
         },
@@ -1123,7 +1191,7 @@ export const TRANSLATIONS = {
       emptyHint: 'Select check-in and check-out dates on the calendar',
       pickCheckoutHint: 'Now select your check-out date',
       notSelected: 'Not selected',
-      rateNote: 'Standard boarding rate · exact availability is confirmed by Leonid',
+      rateNote: 'Daily estimate · discount and availability are confirmed by Leonid',
       clearBtn: 'Clear dates',
       bookBtn: 'Book selected dates',
       bookBtnDefault: 'Go to boarding booking',
@@ -1133,7 +1201,7 @@ export const TRANSLATIONS = {
       eyebrow: 'FAQ',
       title: 'Answers before we meet',
       items: [
-        { q: 'What is included in the 15,000 RSD base package?', a: 'Five 60-minute private sessions (3,000 RSD each), a roadmap tailored to your dog’s temperament (VND), homework after every session, and Telegram support (@Leonic66) between visits.' },
+        { q: 'What is included in the {tariff:basePack5} base package?', a: 'Five 60-minute private sessions ({tariff:basePackUnit} each), a roadmap tailored to your dog’s temperament (VND), homework after every session, and Telegram support (@Leonic66) between visits.' },
         { q: 'Why do sport refinement groups take place in an open, unfenced park?', a: 'Because true reliability is built among real passersby, dogs, and scents — not behind a fence. Skills transfer straight into your daily walks.' },
         { q: 'Which disciplines are included in the Sport Refinement Groups?', a: 'Four sport tracks: BH, Academic Track, Academic Relay, and Free-Gility. Suitable for any healthy dog that enjoys movement and engaged work with its handler.' },
         { q: 'Do you also coach small breeds?', a: 'Yes — as seen on my Instagram, even a 5-year-old Chihuahua (Lyutsik) is thriving in BH and mini-agility foundations. Motivation and an engaged owner are what count.' },
@@ -1148,8 +1216,11 @@ export const TRANSLATIONS = {
       rights: 'All rights reserved.',
       note: 'Mobile Coaching · Sport Refinement Groups (BH, Academic Track, Relay, Free-Gility) · Mini-Hotel',
     },
-    floatingBar: {
-      label: 'Message Leonid:',
-    },
   },
 };
+
+export function getTranslations(config) {
+  return Object.fromEntries(Object.entries(TRANSLATION_TEMPLATES).map(([lang, copy]) => [lang, renderTariffCopy(copy, lang, config)]));
+}
+
+export const TRANSLATIONS = getTranslations();
