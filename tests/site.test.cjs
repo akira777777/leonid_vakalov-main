@@ -233,3 +233,59 @@ test('Mobile club card switches languages, changes QR and exports all PNGs', asy
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height]);
   }
 });
+
+test('Boarding calendar selects dates, calculates nights/cost and syncs to booking & messengers (RU/SR/EN)', async t => {
+  for (const [lang, route, nightsText, fieldLabel] of [
+    ['ru', '/', '5 ночей', 'Даты передержки'],
+    ['sr', '/sr/', '5 noći', 'Datumi pansiona'],
+    ['en', '/en/', '5 nights', 'Boarding dates'],
+  ]) {
+    const page = await openPage(t, route);
+    // Navigate to next month so day 10 and day 15 are always valid future dates
+    await page.click('#hotelCalendarCard [data-cal-nav="1"]');
+    const days = page.locator('#hotelCalendarCard [data-cal-date]:not([disabled])');
+    const day10 = days.nth(9);
+    const day15 = days.nth(14);
+    const iso10 = await day10.getAttribute('data-cal-date');
+    const iso15 = await day15.getAttribute('data-cal-date');
+    await day10.click();
+    await day15.click();
+
+    const summaryText = await page.textContent('#hotelCalendarCard .cal-summary');
+    assert.ok(summaryText.includes(nightsText), `Expected "${nightsText}" in ${lang} summary: ${summaryText}`);
+    assert.match(summaryText, /10[\s.,]000 RSD/);
+
+    // Check responsive overflow at 320px and 1440px on hotel calendar
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: 820 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width,
+        `Hotel calendar overflow on ${route} at ${width}px`);
+    }
+
+    // Book selected dates -> jumps to quiz step 2 with hotel service selected
+    await page.click('#hotelCalendarCard [data-cal-book]');
+    await page.locator('[data-quiz-opt]').last().click(); // step 2 -> step 3
+    // Quiz calendar should be visible on step 3 with the same selected dates
+    assert.ok(await page.isVisible('#quizCalendarWrap'));
+    assert.equal(await page.locator('#quizCalendarWrap [data-cal-date].is-start').getAttribute('data-cal-date'), iso10);
+    assert.equal(await page.locator('#quizCalendarWrap [data-cal-date].is-end').getAttribute('data-cal-date'), iso15);
+
+    // Check responsive overflow at 320px and 1440px on quiz calendar
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: 820 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width,
+        `Quiz calendar overflow on ${route} at ${width}px`);
+    }
+
+    // Proceed to step 4 and verify dates appear in preview and all messenger links
+    await page.click('#quizNextBtn');
+    const preview = await page.textContent('#quizMsgPreview');
+    assert.ok(preview.includes(fieldLabel), `Expected "${fieldLabel}" in ${lang} preview`);
+    assert.ok(preview.includes(nightsText), `Expected "${nightsText}" in ${lang} preview`);
+    const links = await page.locator('[data-msg-channel]').evaluateAll(nodes => nodes.map(a => a.href));
+    assert.equal(links.length, 3);
+    for (const href of links) {
+      assert.equal(new URL(href).searchParams.get('text'), preview);
+    }
+  }
+});

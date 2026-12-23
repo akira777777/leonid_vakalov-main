@@ -88,13 +88,20 @@ const state = {
   quizStep: 0,
   replyContact: '',
   submission: null,
+  calendarView: {
+    year: new Date().getFullYear(),
+    month: new Date().getMonth(),
+  },
   quizData: {
     service: '',
+    serviceKey: '',
     location: '',
     dog: '',
     tasks: [],
     name: '',
     note: '',
+    checkIn: '',
+    checkOut: '',
   },
   openFaqIdx: 0,
 };
@@ -579,7 +586,276 @@ function renderHotelDeep() {
       )
       .join('');
   }
+  renderHotelCalendar();
 }
+
+function todayIso() {
+  const now = new Date();
+  return toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+function toIsoDate(year, month, day) {
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function parseIsoDate(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function diffNights(checkIn, checkOut) {
+  const a = parseIsoDate(checkIn);
+  const b = parseIsoDate(checkOut);
+  if (!a || !b || b <= a) return 0;
+  return Math.round((b - a) / 86400000);
+}
+
+function formatDisplayDate(iso) {
+  const d = parseIsoDate(iso);
+  if (!d) return '';
+  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+}
+
+function formatNightsLabel(nights, lang = state.lang) {
+  const forms = getT().calendar.nightsForms;
+  if (lang === 'ru') {
+    const mod10 = nights % 10;
+    const mod100 = nights % 100;
+    if (mod10 === 1 && mod100 !== 11) return `${nights} ${forms[0]}`;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${nights} ${forms[1]}`;
+    return `${nights} ${forms[2]}`;
+  }
+  if (lang === 'sr') {
+    const mod10 = nights % 10;
+    const mod100 = nights % 100;
+    if (mod10 === 1 && mod100 !== 11) return `${nights} ${forms[0]}`;
+    return `${nights} ${forms[1]}`;
+  }
+  return `${nights} ${nights === 1 ? forms[0] : forms[1]}`;
+}
+
+function formatDatesRangeText(lang = state.lang) {
+  const { checkIn, checkOut } = state.quizData;
+  if (!checkIn) return '';
+  if (checkOut && checkOut > checkIn) {
+    const nights = diffNights(checkIn, checkOut);
+    return `${formatDisplayDate(checkIn)} — ${formatDisplayDate(checkOut)} (${formatNightsLabel(nights, lang)})`;
+  }
+  return formatDisplayDate(checkIn);
+}
+
+function getHotelNightlyRate() {
+  const base = SITE_CONFIG.prices.hotelDay;
+  return state.clubDiscount ? Math.round(base * 0.9) : base;
+}
+
+function isHotelSelected() {
+  const t = getT();
+  const d = state.quizData;
+  return (
+    d.serviceKey === 'hotel' ||
+    d.service === t.quiz.steps[0].options[2]?.value ||
+    d.location === t.quiz.steps[1].options[3]?.value
+  );
+}
+
+function handleCalendarDaySelect(iso) {
+  if (!iso || iso < todayIso()) return;
+  const d = state.quizData;
+  if (!d.checkIn || (d.checkIn && d.checkOut)) {
+    d.checkIn = iso;
+    d.checkOut = '';
+  } else if (iso <= d.checkIn) {
+    d.checkIn = iso;
+    d.checkOut = '';
+  } else {
+    d.checkOut = iso;
+  }
+  syncCalendarsUI();
+}
+
+function shiftCalendarMonth(delta) {
+  const now = new Date();
+  const minVal = now.getFullYear() * 12 + now.getMonth();
+  const nextVal = Math.max(minVal, state.calendarView.year * 12 + state.calendarView.month + delta);
+  state.calendarView.year = Math.floor(nextVal / 12);
+  state.calendarView.month = nextVal % 12;
+  syncCalendarsUI();
+}
+
+function clearCalendarDates() {
+  state.quizData.checkIn = '';
+  state.quizData.checkOut = '';
+  syncCalendarsUI();
+}
+
+function buildCalendarGridHtml() {
+  const c = getT().calendar;
+  const { year, month } = state.calendarView;
+  const now = new Date();
+  const isAtMinMonth = year === now.getFullYear() && month === now.getMonth();
+  const today = todayIso();
+  const { checkIn, checkOut } = state.quizData;
+
+  const firstDay = new Date(year, month, 1);
+  const startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const cells = [];
+  for (let i = 0; i < startOffset; i++) {
+    cells.push('<span class="cal-day cal-day-empty" aria-hidden="true"></span>');
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const iso = toIsoDate(year, month, day);
+    const isPast = iso < today;
+    const isToday = iso === today;
+    const isStart = iso === checkIn;
+    const isEnd = iso === checkOut;
+    const isInRange = Boolean(checkIn && checkOut && iso > checkIn && iso < checkOut);
+    const classes = ['cal-day'];
+    if (isToday) classes.push('is-today');
+    if (isStart) classes.push('is-start');
+    if (isEnd) classes.push('is-end');
+    if (isInRange) classes.push('is-in-range');
+    const ariaLabel = `${day} ${c.months[month]} ${year}`;
+    cells.push(
+      `<button type="button" class="${classes.join(' ')}" data-cal-date="${iso}" aria-label="${escapeHtml(ariaLabel)}" aria-pressed="${isStart || isEnd}"${isPast ? ' disabled' : ''}>${day}</button>`
+    );
+  }
+
+  return `
+    <div class="cal-widget">
+      <div class="cal-header">
+        <button type="button" class="cal-nav-btn" data-cal-nav="-1" aria-label="${escapeHtml(c.prevMonth)}"${isAtMinMonth ? ' disabled' : ''}>←</button>
+        <div class="cal-month-title" aria-live="polite">${escapeHtml(c.months[month])} ${year}</div>
+        <button type="button" class="cal-nav-btn" data-cal-nav="1" aria-label="${escapeHtml(c.nextMonth)}">→</button>
+      </div>
+      <div class="cal-weekdays" aria-hidden="true">
+        ${c.weekdays.map((w) => `<span>${escapeHtml(w)}</span>`).join('')}
+      </div>
+      <div class="cal-grid" role="group" aria-label="${escapeHtml(c.months[month])} ${year}">
+        ${cells.join('')}
+      </div>
+    </div>
+  `;
+}
+
+function buildCalendarSummaryHtml(showCta) {
+  const c = getT().calendar;
+  const { checkIn, checkOut } = state.quizData;
+  const nights = diffNights(checkIn, checkOut);
+  const nightly = getHotelNightlyRate();
+  const totalRsd = nights * nightly;
+  const hasAny = Boolean(checkIn);
+
+  let statusHtml = '';
+  if (nights > 0) {
+    statusHtml = `
+      <div class="cal-estimate-row">
+        <div>
+          <span class="cal-stat-label">${escapeHtml(c.nightsLabel)}</span>
+          <strong class="cal-stat-val">${escapeHtml(formatNightsLabel(nights))}</strong>
+        </div>
+        <div>
+          <span class="cal-stat-label">${escapeHtml(c.estimateLabel)}</span>
+          <strong class="cal-stat-val cal-stat-price">${escapeHtml(formatMoney(totalRsd, state.currency, state.lang))}</strong>
+          <span class="cal-stat-sub">${escapeHtml(formatSecondaryMoney(totalRsd, state.currency, state.lang))}</span>
+        </div>
+      </div>
+    `;
+  } else {
+    statusHtml = `<p class="cal-hint-text">${escapeHtml(checkIn ? c.pickCheckoutHint : c.emptyHint)}</p>`;
+  }
+
+  return `
+    <div class="cal-summary">
+      <div class="cal-dates-pair">
+        <div class="cal-date-box ${checkIn ? 'has-value' : ''}">
+          <span class="cal-stat-label">${escapeHtml(c.checkInLabel)}</span>
+          <strong>${escapeHtml(checkIn ? formatDisplayDate(checkIn) : c.notSelected)}</strong>
+        </div>
+        <div class="cal-date-box ${checkOut ? 'has-value' : ''}">
+          <span class="cal-stat-label">${escapeHtml(c.checkOutLabel)}</span>
+          <strong>${escapeHtml(checkOut ? formatDisplayDate(checkOut) : c.notSelected)}</strong>
+        </div>
+      </div>
+      ${statusHtml}
+      <p class="cal-rate-note">${escapeHtml(c.rateNote)} (${escapeHtml(formatMoney(nightly, state.currency, state.lang))})</p>
+      <div class="cal-actions">
+        ${showCta ? `<button type="button" class="btn btn-primary" data-cal-book>${escapeHtml(nights > 0 ? c.bookBtn : c.bookBtnDefault)}</button>` : ''}
+        <button type="button" class="btn btn-outline btn-sm" data-cal-clear${hasAny ? '' : ' hidden'}>${escapeHtml(c.clearBtn)}</button>
+      </div>
+    </div>
+  `;
+}
+
+function bindCalendarEvents(root) {
+  root.querySelectorAll('[data-cal-nav]').forEach((btn) => {
+    btn.addEventListener('click', () => shiftCalendarMonth(Number(btn.dataset.calNav)));
+  });
+  root.querySelectorAll('[data-cal-date]').forEach((btn) => {
+    btn.addEventListener('click', () => handleCalendarDaySelect(btn.dataset.calDate));
+  });
+  root.querySelector('[data-cal-clear]')?.addEventListener('click', () => clearCalendarDates());
+  root.querySelector('[data-cal-book]')?.addEventListener('click', () => {
+    jumpToQuizWithService('hotel');
+  });
+}
+
+function renderHotelCalendar() {
+  const card = document.getElementById('hotelCalendarCard');
+  if (!card) return;
+  const c = getT().calendar;
+  card.innerHTML = `
+    <div class="hotel-cal-info">
+      <span class="eyebrow">${escapeHtml(c.eyebrow)}</span>
+      <h3 class="hotel-cal-title">${escapeHtml(c.title)}</h3>
+      <p class="hotel-cal-lead">${escapeHtml(c.lead)}</p>
+      ${buildCalendarSummaryHtml(true)}
+    </div>
+    <div class="hotel-cal-grid-wrap">
+      ${buildCalendarGridHtml()}
+    </div>
+  `;
+  bindCalendarEvents(card);
+}
+
+function renderQuizCalendar() {
+  const wrap = document.getElementById('quizCalendarWrap');
+  if (!wrap) return;
+  const show = isHotelSelected();
+  wrap.hidden = !show;
+  if (!show) {
+    wrap.innerHTML = '';
+    return;
+  }
+  const c = getT().calendar;
+  wrap.innerHTML = `
+    <div class="quiz-cal-head">
+      <div class="task-chips-label">${escapeHtml(c.quizTitle)}</div>
+      <span class="quiz-cal-sub">${escapeHtml(c.quizHint)}</span>
+    </div>
+    ${buildCalendarGridHtml()}
+    ${buildCalendarSummaryHtml(false)}
+  `;
+  bindCalendarEvents(wrap);
+}
+
+function syncCalendarsUI() {
+  renderHotelCalendar();
+  renderQuizCalendar();
+  if (state.quizStep === 3) {
+    const updated = buildQuizSummaryText();
+    const preview = document.getElementById('quizMsgPreview');
+    if (preview) preview.textContent = updated;
+    document.querySelectorAll('#quizMessengerGrid [data-msg-channel]').forEach((a) => {
+      a.href = buildMessengerLink(a.dataset.msgChannel, updated);
+    });
+    refreshBookingStatus?.();
+  }
+}
+
 
 function renderMethod() {
   const t = getT();
@@ -701,6 +977,8 @@ function buildQuizSummaryText() {
   const lines = [t.quiz.msgHeader];
   if (d.service) lines.push(`• ${f.service}: ${d.service}`);
   if (d.location) lines.push(`• ${f.location}: ${d.location}`);
+  const datesText = formatDatesRangeText(state.lang);
+  if (datesText) lines.push(`• ${f.dates}: ${datesText}`);
   if (d.dog) lines.push(`• ${f.dog}: ${d.dog}`);
   if (d.tasks.length) lines.push(`• ${f.tasks}: ${d.tasks.join(', ')}`);
   if (d.name) lines.push(`• ${f.name}: ${d.name}`);
@@ -716,6 +994,7 @@ function jumpToQuizWithService(serviceId) {
   const opt = t.quiz.steps[0].options[mapIdx[serviceId] ?? 0];
   if (opt) {
     state.quizData.service = opt.value;
+    state.quizData.serviceKey = serviceId;
     state.quizStep = 1;
     renderQuiz();
   }
@@ -727,8 +1006,22 @@ function bindBookingForm(body, labels) {
   const contact = form.querySelector('#quizContact');
   const button = form.querySelector('button');
   const status = form.querySelector('[role="status"]');
+  const buildSubmissionNote = () => {
+    const parts = [];
+    const datesText = formatDatesRangeText(state.lang);
+    if (datesText) parts.push(`${getT().quiz.msgFields.dates}: ${datesText}`);
+    if (state.quizData.note.trim()) parts.push(state.quizData.note.trim());
+    return parts.join('\n').slice(0, 1000);
+  };
   const formData = () => ({
-    ...state.quizData, lang: state.lang, contact: normalizeContact(state.replyContact),
+    service: state.quizData.service,
+    location: state.quizData.location,
+    dog: state.quizData.dog,
+    tasks: state.quizData.tasks,
+    name: state.quizData.name,
+    note: buildSubmissionNote(),
+    lang: state.lang,
+    contact: normalizeContact(state.replyContact),
   });
   const update = () => {
     const attempt = state.submission;
@@ -806,8 +1099,8 @@ function renderQuiz() {
       <div class="quiz-options">
         ${step.options
           .map(
-            (opt) => `
-            <button type="button" class="quiz-opt ${state.quizData[field] === opt.value ? 'is-selected' : ''}" data-quiz-opt="${encodeURIComponent(opt.value)}">
+            (opt, idx) => `
+            <button type="button" class="quiz-opt ${state.quizData[field] === opt.value ? 'is-selected' : ''}" data-quiz-opt="${encodeURIComponent(opt.value)}" data-quiz-opt-idx="${idx}">
               <strong>${opt.label}</strong>
               <span>${opt.desc}</span>
             </button>
@@ -817,9 +1110,13 @@ function renderQuiz() {
       </div>
     `;
 
+    const serviceKeys = ['mobile', 'groups', 'hotel', 'consult'];
     body.querySelectorAll('[data-quiz-opt]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.quizData[field] = decodeURIComponent(btn.dataset.quizOpt);
+        if (stepIdx === 0) {
+          state.quizData.serviceKey = serviceKeys[Number(btn.dataset.quizOptIdx)] || '';
+        }
         state.quizStep = Math.min(totalSteps - 1, state.quizStep + 1);
         renderQuiz();
       });
@@ -830,6 +1127,7 @@ function renderQuiz() {
     nextBtn.onclick = () => {
       if (!state.quizData[field]) {
         state.quizData[field] = step.options[0].value;
+        if (stepIdx === 0) state.quizData.serviceKey = serviceKeys[0];
       }
       state.quizStep = Math.min(totalSteps - 1, state.quizStep + 1);
       renderQuiz();
@@ -850,6 +1148,7 @@ function renderQuiz() {
           )
           .join('')}
       </div>
+      <div class="quiz-calendar-wrap" id="quizCalendarWrap" hidden></div>
     `;
 
     document.getElementById('quizDogInput').addEventListener('input', (e) => {
@@ -869,6 +1168,8 @@ function renderQuiz() {
         btn.setAttribute('aria-pressed', String(selected));
       });
     });
+
+    renderQuizCalendar();
 
     nextBtn.hidden = false;
     nextBtn.textContent = t.quiz.nextBtn;
@@ -960,7 +1261,8 @@ function renderQuiz() {
       state.quizStep = 0;
       state.submission = null;
       state.replyContact = '';
-      state.quizData = { service: '', location: '', dog: '', tasks: [], name: '', note: '' };
+      state.quizData = { service: '', serviceKey: '', location: '', dog: '', tasks: [], name: '', note: '', checkIn: '', checkOut: '' };
+      renderHotelCalendar();
       renderQuiz();
     };
   }
@@ -1069,6 +1371,7 @@ function bindGlobalControls() {
         window.history.replaceState(null, '', targetPath + window.location.hash);
       }
       state.quizData.service = '';
+      state.quizData.serviceKey = '';
       state.quizData.location = '';
       state.quizData.tasks = [];
       state.quizStep = 0;
@@ -1094,6 +1397,7 @@ function bindGlobalControls() {
       renderCurrency();
       renderServicePrice();
       renderPricing();
+      syncCalendarsUI();
     });
   });
 
@@ -1102,6 +1406,7 @@ function bindGlobalControls() {
     clubToggle.addEventListener('click', () => {
       state.clubDiscount = !state.clubDiscount;
       renderPricing();
+      syncCalendarsUI();
     });
   }
 
