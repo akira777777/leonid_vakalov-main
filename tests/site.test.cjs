@@ -159,6 +159,40 @@ test('Booking keeps user input and generates the same message for each messenger
   assert.ok(await page.isHidden('#quizBackBtn'));
 });
 
+test('Only explicit submission sends contact data, retries use one ID', async t => {
+  const page = await openPage(t, '/en/', { viewport: { width: 360, height: 800 } });
+  const requests = [];
+  await page.route('**/api/booking', async route => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ json: { ok: requests.length > 1 } });
+  });
+  for (let step = 0; step < 3; step++) await page.click('#quizNextBtn');
+  const send = page.locator('#quizSubmit button');
+  const status = page.locator('#quizSubmit [role=status]');
+  await page.fill('#quizNameInput', 'Test');
+  await page.fill('#quizContact', 'abc');
+  await send.click();
+  assert.match(await status.textContent(), /Enter your name/);
+  await page.fill('#quizContact', '@test_booking');
+  assert.equal(requests.length, 0);
+  assert.ok(!(await page.textContent('#quizMsgPreview')).includes('@test_booking'));
+  await send.click();
+  await status.filter({ hasText: 'could not confirm' }).waitFor();
+  assert.equal(await page.locator('[data-msg-channel]').count(), 3);
+  await send.click();
+  await status.filter({ hasText: 'Inquiry received' }).waitFor();
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[0], requests[1]);
+  assert.equal(requests[0].contact, '@test_booking');
+  assert.ok(await send.isDisabled());
+  await page.click('#quizBackBtn');
+  await page.click('#quizNextBtn');
+  assert.ok(await send.isDisabled());
+  await page.fill('#quizNoteInput', 'New note');
+  assert.ok(await send.isEnabled());
+  await checkWidths(page);
+});
+
 test('Mobile club card switches languages, changes QR and exports all PNGs', async t => {
   const page = await openPage(t, '/club-card/');
   await checkWidths(page);

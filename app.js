@@ -6,6 +6,7 @@ import {
   buildMessengerLink,
 } from './config.js';
 import { TRANSLATIONS } from './i18n.js';
+import { normalizeContact } from './booking.js';
 
 const SERVICE_IMAGES = {
   mobile: '/assets/real/shepherd-park.jpg',
@@ -52,6 +53,8 @@ const state = {
   activeInstaFilter: 'all',
   activeScheduleIdx: 0,
   quizStep: 0,
+  replyContact: '',
+  submission: null,
   quizData: {
     service: '',
     location: '',
@@ -636,7 +639,64 @@ function jumpToQuizWithService(serviceId) {
   document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' });
 }
 
+function bindBookingForm(body, labels) {
+  const form = body.querySelector('#quizSubmit');
+  const contact = form.querySelector('#quizContact');
+  const button = form.querySelector('button');
+  const status = form.querySelector('[role="status"]');
+  const formData = () => ({
+    ...state.quizData, lang: state.lang, contact: normalizeContact(state.replyContact),
+  });
+  const update = () => {
+    const attempt = state.submission;
+    const phase = attempt?.snapshot === JSON.stringify(formData()) ? attempt.phase : '';
+    button.disabled = phase === 'sending' || phase === 'sent';
+    button.textContent = phase === 'sending' ? labels.sending : labels.submit;
+    status.textContent = phase && phase !== 'sending' ? labels[phase] : '';
+  };
+  contact.addEventListener('input', () => { state.replyContact = contact.value; });
+  for (const field of body.querySelectorAll('input, textarea')) field.addEventListener('input', update);
+  refreshBookingStatus = update;
+  update();
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    if (!state.quizData.name.trim() || !normalizeContact(contact.value)) {
+      status.textContent = labels.invalid;
+      (state.quizData.name.trim() ? contact : body.querySelector('#quizNameInput')).focus();
+      return;
+    }
+    state.replyContact = contact.value;
+    const data = formData();
+    const current = JSON.stringify(data);
+    // Keep the same ID on retries, even if the previous response was lost.
+    if (state.submission?.snapshot !== current) {
+      state.submission = { snapshot: current, id: crypto.randomUUID() };
+    }
+    const attempt = state.submission;
+    attempt.phase = 'sending';
+    update();
+    try {
+      const response = await fetch('/api/booking', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...data, id: attempt.id }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (response.status === 429) attempt.phase = 'limited';
+      else if (response.ok && (await response.json()).ok === true) attempt.phase = 'sent';
+      else attempt.phase = 'failed';
+    } catch {
+      attempt.phase = 'failed';
+    }
+    if (state.submission === attempt) refreshBookingStatus?.();
+  });
+}
+
+// The user may go back and reopen step four while a request is pending.
+let refreshBookingStatus;
 function renderQuiz() {
+  refreshBookingStatus = null;
   const t = getT();
   const stepIdx = state.quizStep;
   const totalSteps = t.quiz.steps.length;
@@ -694,7 +754,7 @@ function renderQuiz() {
   } else if (stepIdx === 2) {
     body.innerHTML = `
       <h3 class="quiz-question">${step.question}</h3>
-      <input type="text" class="quiz-input" id="quizDogInput" placeholder="${step.breedPlaceholder}" value="${escapeHtml(state.quizData.dog)}" />
+      <input type="text" class="quiz-input" id="quizDogInput" maxlength="200" placeholder="${step.breedPlaceholder}" value="${escapeHtml(state.quizData.dog)}" />
       <div class="task-chips-label">${step.tasksLabel}</div>
       <div class="task-chips">
         ${step.tasks
@@ -739,10 +799,17 @@ function renderQuiz() {
 
     body.innerHTML = `
       <h3 class="quiz-question">${step.question}</h3>
-      <input type="text" class="quiz-input" id="quizNameInput" placeholder="${step.namePlaceholder}" value="${escapeHtml(state.quizData.name)}" />
-      <textarea class="quiz-textarea" id="quizNoteInput" rows="2" placeholder="${step.notePlaceholder}">${escapeHtml(state.quizData.note)}</textarea>
+      <input type="text" class="quiz-input" id="quizNameInput" maxlength="100" autocomplete="name" aria-label="${step.namePlaceholder}" placeholder="${step.namePlaceholder}" value="${escapeHtml(state.quizData.name)}" />
+      <textarea class="quiz-textarea" id="quizNoteInput" maxlength="1000" rows="2" placeholder="${step.notePlaceholder}">${escapeHtml(state.quizData.note)}</textarea>
       <div class="task-chips-label">${step.previewTitle}</div>
       <div class="msg-preview" id="quizMsgPreview">${escapeHtml(msgText)}</div>
+      <form class="quiz-submit" id="quizSubmit">
+        <label for="quizContact">${t.quiz.web.contact}</label>
+        <input type="text" class="quiz-input" id="quizContact" maxlength="40" autocomplete="tel" value="${escapeHtml(state.replyContact)}" aria-describedby="quizNotice" />
+        <p id="quizNotice">${t.quiz.web.notice}</p>
+        <button type="submit" class="btn btn-primary btn-full">${t.quiz.web.submit}</button>
+        <p role="status"></p>
+      </form>
       <div class="task-chips-label">${step.sendHint}</div>
       <div class="messenger-grid" id="quizMessengerGrid">
         ${channels
@@ -775,6 +842,7 @@ function renderQuiz() {
       state.quizData.note = e.target.value;
       refreshPreview();
     });
+    bindBookingForm(body, t.quiz.web);
 
     body.querySelectorAll('[data-msg-channel]').forEach((a) => {
       a.addEventListener('click', () => {
@@ -807,6 +875,8 @@ function renderQuiz() {
     nextBtn.textContent = t.quiz.resetBtn;
     nextBtn.onclick = () => {
       state.quizStep = 0;
+      state.submission = null;
+      state.replyContact = '';
       state.quizData = { service: '', location: '', dog: '', tasks: [], name: '', note: '' };
       renderQuiz();
     };
