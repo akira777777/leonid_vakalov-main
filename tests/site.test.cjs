@@ -1,0 +1,191 @@
+const { before, after, test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { chromium } = require('playwright-core');
+
+let browser;
+before(async () => {
+  browser = await chromium.launch({ channel: 'chrome' });
+});
+after(async () => browser?.close());
+
+async function openPage(t, route, options = {}) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...options });
+  const errors = [];
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  page.setDefaultTimeout(5000);
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  // Serve files from this checkout and keep every browser request local.
+  await page.route('**/*', async request => {
+    const url = new URL(request.request().url());
+    const file = url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname;
+    if (url.origin === 'http://localhost' && /^\/[\w./-]+$/.test(file)) {
+      try {
+        return await request.fulfill({ path: path.join(__dirname, '..', file) });
+      } catch (error) {
+        errors.push(error.message);
+      }
+    }
+    errors.push(url.href);
+    await request.abort();
+  });
+  await page.goto('http://localhost' + route);
+  await page.evaluate(() => document.fonts.ready);
+  return page;
+}
+
+async function checkWidths(page) {
+  for (const width of [1440, 1121, 1024, 768, 390, 360, 320]) {
+    await page.setViewportSize({ width, height: 820 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width,
+      `Overflow on ${page.url()} at ${width}px`);
+  }
+}
+
+for (const [lang, route, channel] of [['ru', '/', 't.me'], ['en', '/en/', 'wa.me'], ['sr', '/sr/', 'viber:']]) {
+  test(`${lang} — translations, photos, contacts and responsive layout`, async t => {
+    const page = await openPage(t, route);
+    assert.equal(await page.getAttribute('html', 'lang'), lang);
+    assert.ok((await page.getAttribute('#heroDirectMessengerBtn', 'href')).includes(channel));
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[data-i18n]')]
+      .filter(el => !el.textContent.trim()).map(el => el.dataset.i18n)), []);
+    assert.equal(await page.locator('.price-card').count(), 4);
+    assert.equal(await page.locator('.insta-card').count(), 6);
+    const images = await page.evaluate(() => Promise.all([...document.images].map(async img => {
+      img.loading = 'eager';
+      await img.decode();
+      return img.currentSrc;
+    })));
+    assert.ok(images.every(src => src.endsWith('.avif')));
+    assert.equal(new Set(images).size, 7);
+    await checkWidths(page);
+    await page.click('#mobileMenuToggle');
+    assert.ok(await page.isVisible('#mobileDrawer'));
+    await page.click('#mobileDrawer a[href="#pricing"]');
+    assert.ok(await page.isHidden('#mobileDrawer'));
+  });
+}
+
+test('High-density display loads the large hero and the first screen works without JS', async t => {
+  const page = await openPage(t, '/en/', { deviceScaleFactor: 2, javaScriptEnabled: false });
+  assert.match(await page.locator('.hero-photo-frame img').evaluate(img => img.currentSrc), /enhanced\.avif$/);
+  assert.equal(await page.locator('.hero-copy').evaluate(el => getComputedStyle(el).opacity), '1');
+  assert.match(await page.textContent('.hero-subtitle'), /dog/i);
+});
+
+test('Language follows direct links, switches and navigation to the card', async t => {
+  const page = await openPage(t, '/en/');
+  await page.click('[data-i18n="pricing.clubCardOpen"]');
+  await page.waitForURL('**/club-card/?lang=en');
+  assert.equal(await page.getAttribute('html', 'lang'), 'en');
+  await page.click('[data-card-lang=sr]');
+  await page.reload();
+  assert.equal(await page.getAttribute('html', 'lang'), 'sr');
+  await page.click('#backToSiteBtn');
+  await page.waitForURL('**/sr/');
+  await page.click('.header-controls [data-lang=ru]');
+  assert.equal(new URL(page.url()).pathname, '/');
+  assert.equal(await page.getAttribute('html', 'lang'), 'ru');
+  assert.equal(await page.getAttribute('[data-i18n="pricing.clubCardOpen"]', 'href'), '/club-card/?lang=ru');
+});
+
+test('Services, filters, schedule, FAQ, discount and persisted currency', async t => {
+  const page = await openPage(t, '/');
+  for (const [id, file] of [['groups', 'plyusha'], ['hotel', 'mini-hotel'], ['mobile', 'shepherd']]) {
+    await page.click(`[data-service-tab="${id}"]`);
+    assert.equal(await page.getAttribute('#serviceTabs [aria-selected=true]', 'data-service-tab'), id);
+    const src = await page.locator('#serviceImage').evaluate(async img => {
+      await img.decode();
+      return img.currentSrc;
+    });
+    assert.ok(src.includes(file), src);
+  }
+  const firstPost = await page.locator('.insta-card').first().elementHandle();
+  for (const [key, count] of [['sport', 3], ['method', 3], ['all', 6]]) {
+    await page.click(`[data-insta-filter="${key}"]`);
+    assert.equal(await page.locator('.insta-card:visible').count(), count);
+  }
+  await page.click('[data-schedule-idx="1"]');
+  assert.equal(await page.getAttribute('#hotelTimeline .is-active', 'data-schedule-idx'), '1');
+  await page.click('[data-faq-idx="1"]');
+  assert.equal(await page.locator('.faq-answer:visible').count(), 1);
+  await page.click('[data-faq-idx="1"]');
+  assert.equal(await page.locator('.faq-answer:visible').count(), 0);
+  await page.click('#clubDiscountToggle');
+  assert.match(await page.textContent('.price-card:last-child .price-main'), /1\s800 RSD/);
+  await page.click('#pricing [data-currency=EUR]');
+  assert.match(await page.textContent('#servicePriceNote'), /26 €/);
+  assert.match(await page.textContent('.price-card:last-child .price-main'), /15 €/);
+  assert.equal(await page.locator('[data-currency=EUR].is-active').count(), 3);
+  assert.ok(await firstPost.evaluate(el => el.isConnected));
+  await page.reload();
+  assert.match(await page.textContent('[data-price=singleSession]'), /26 €/);
+});
+
+test('Booking keeps user input and generates the same message for each messenger', async t => {
+  const page = await openPage(t, '/');
+  assert.ok(await page.isHidden('#quizBackBtn'));
+  await page.click('[data-price-cta=hotel]');
+  await page.locator('[data-quiz-opt]').last().click();
+  const field = await page.locator('#quizDogInput').elementHandle();
+  await field.fill('Тай & "Плюша"');
+  await page.locator('[data-task-chip]').first().click();
+  assert.ok(await field.evaluate(el => el.isConnected));
+  assert.equal(await page.locator('[data-task-chip][aria-pressed=true]').count(), 1);
+  await page.click('.header-controls [data-currency=EUR]');
+  assert.ok(await field.evaluate(el => el.isConnected));
+  await page.click('#quizNextBtn');
+  await page.fill('#quizNameInput', 'Аня <Тест>');
+  await page.fill('#quizNoteInput', '10:00 + #1 ' + 'x'.repeat(100));
+  const preview = await page.textContent('#quizMsgPreview');
+  for (const part of ['Мини-гостиница', 'Тай & "Плюша"', 'Аня <Тест>', '10:00 + #1']) {
+    assert.ok(preview.includes(part));
+  }
+  const links = await page.locator('[data-msg-channel]').evaluateAll(nodes => nodes.map(a => a.href));
+  assert.equal(links.length, 3);
+  for (const href of links) assert.equal(new URL(href).searchParams.get('text'), preview);
+  await checkWidths(page);
+  await page.click('#quizBackBtn');
+  assert.equal(await page.inputValue('#quizDogInput'), 'Тай & "Плюша"');
+  await page.click('#quizNextBtn');
+  await page.click('#quizNextBtn');
+  assert.ok(await page.isHidden('#quizBackBtn'));
+});
+
+test('Mobile club card switches languages, changes QR and exports all PNGs', async t => {
+  const page = await openPage(t, '/club-card/');
+  await checkWidths(page);
+  for (const lang of ['sr', 'en', 'ru']) {
+    await page.click(`[data-card-lang=${lang}]`);
+    assert.equal(await page.getAttribute('html', 'lang'), lang);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  }
+  await page.fill('#ownerInput', 'Анна');
+  await page.fill('#dogInput', 'Тай');
+  await page.fill('#cardNoInput', 'LV-042');
+  const codes = new Set();
+  for (const id of ['site', 'telegram', 'group', 'instagram']) {
+    await page.click(`[data-qr=${id}]`);
+    codes.add(await page.locator('#backCanvas').evaluate(canvas => {
+      const pixels = canvas.getContext('2d').getImageData(662, 100, 270, 260).data;
+      return pixels.reduce((sum, value) => (sum * 31 + value) >>> 0, 0);
+    }));
+  }
+  assert.equal(codes.size, 4);
+  for (const [side, width, height] of [['Front', 1011, 638], ['Back', 1011, 638], ['Both', 1107, 1420]]) {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'), page.click(`#download${side}Btn`),
+    ]);
+    assert.ok(download.suggestedFilename().includes('LV-042'));
+    const png = await fs.readFile(await download.path());
+    assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a');
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height]);
+  }
+});

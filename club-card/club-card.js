@@ -158,15 +158,16 @@ const QR_SHORT_LABELS = {
   instagram: 'instagram.com/vakalovleonid',
 };
 
+const urlLang = new URLSearchParams(location.search).get('lang');
 const state = {
-  lang: localStorage.getItem('terrak9_lang') || 'ru',
+  lang: Object.hasOwn(COPY, urlLang) ? urlLang : localStorage.getItem('terrak9_lang') || 'ru',
   qrTarget: 'site',
   owner: '',
   dog: '',
   cardNo: 'LV-001',
 };
 
-if (!COPY[state.lang]) state.lang = 'ru';
+if (!Object.hasOwn(COPY, state.lang)) state.lang = 'ru';
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -339,7 +340,7 @@ function drawFront(canvas) {
   const memberLine = memberParts.length ? memberParts.join(' & ').toUpperCase() : c.defaultMember;
   ctx.fillStyle = '#F6F3EC';
   ctx.font = '600 25px "Manrope", sans-serif';
-  ctx.fillText(memberLine.slice(0, 34), 68, 558);
+  ctx.fillText(memberLine.slice(0, 34), 68, 558, 600);
 
   // Bottom right: Card number
   const cardNoText = (state.cardNo.trim() || 'LV-001').toUpperCase();
@@ -350,7 +351,7 @@ function drawFront(canvas) {
 
   ctx.fillStyle = '#F0B092';
   ctx.font = '500 26px "JetBrains Mono", monospace';
-  ctx.fillText(`№ ${cardNoText}`, W - 68, 558);
+  ctx.fillText(`№ ${cardNoText}`, W - 68, 558, 250);
   ctx.textAlign = 'left';
 }
 
@@ -381,11 +382,11 @@ function drawBack(canvas) {
 
   ctx.fillStyle = '#17251D';
   ctx.font = '600 42px "Cormorant Garamond", Georgia, serif';
-  ctx.fillText(c.backTitle, 64, 142);
+  ctx.fillText(c.backTitle, 64, 142, 551);
 
   ctx.fillStyle = '#5A6960';
   ctx.font = '500 18px "Manrope", sans-serif';
-  ctx.fillText(c.backSub, 64, 178);
+  ctx.fillText(c.backSub, 64, 178, 551);
 
   let py = 228;
   c.perks.forEach((line, idx) => {
@@ -396,7 +397,7 @@ function drawBack(canvas) {
 
     ctx.fillStyle = idx === 3 ? '#5A6960' : '#17251D';
     ctx.font = idx === 2 ? '700 19px "Manrope", sans-serif' : '600 18px "Manrope", sans-serif';
-    ctx.fillText(line, 92, py);
+    ctx.fillText(line, 92, py, 523);
     py += 44;
   });
 
@@ -463,7 +464,7 @@ function drawBack(canvas) {
   ctx.textAlign = 'right';
   ctx.fillStyle = '#5A6960';
   ctx.font = '500 18px "JetBrains Mono", monospace';
-  ctx.fillText(`№ ${cardNoText}`, W - 64, 566);
+  ctx.fillText(`№ ${cardNoText}`, W - 64, 566, 250);
   ctx.textAlign = 'left';
 }
 
@@ -477,7 +478,6 @@ function renderUI() {
   document.getElementById('studioLead').textContent = t.lead;
   document.getElementById('frontLabel').textContent = t.frontLabel;
   document.getElementById('backLabel').textContent = t.backLabel;
-  document.getElementById('activeQrUrlBadge').textContent = QR_SHORT_LABELS[state.qrTarget];
   document.getElementById('settingsHeading').textContent = t.settingsHeading;
   document.getElementById('qrTargetLabel').textContent = t.qrTargetLabel;
   document.getElementById('ownerLabel').textContent = t.ownerLabel;
@@ -495,20 +495,31 @@ function renderUI() {
     btn.classList.toggle('is-active', btn.dataset.cardLang === state.lang);
   });
   document.querySelectorAll('[data-qr]').forEach((btn) => {
-    const key = btn.dataset.qr;
-    if (t.qrTargets[key]) btn.textContent = t.qrTargets[key];
-    btn.classList.toggle('is-active', key === state.qrTarget);
+    btn.textContent = t.qrTargets[btn.dataset.qr];
+  });
+  drawFront(document.getElementById('frontCanvas'));
+  renderQr();
+}
+
+function renderQr() {
+  document.getElementById('activeQrUrlBadge').textContent = QR_SHORT_LABELS[state.qrTarget];
+  document.querySelectorAll('[data-qr]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.qr === state.qrTarget);
   });
 
-  drawFront(document.getElementById('frontCanvas'));
   drawBack(document.getElementById('backCanvas'));
 }
 
 function downloadCanvas(canvas, filename) {
-  const link = document.createElement('a');
-  link.download = filename;
-  link.href = canvas.toDataURL('image/png');
-  link.click();
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const link = document.createElement('a');
+    link.download = filename;
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }, 'image/png');
 }
 
 function downloadCombined() {
@@ -530,15 +541,20 @@ function downloadCombined() {
 function bindEvents() {
   document.querySelectorAll('[data-card-lang]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (state.lang === btn.dataset.cardLang) return;
       state.lang = btn.dataset.cardLang;
+      const url = new URL(location.href);
+      url.searchParams.set('lang', state.lang);
+      history.replaceState(null, '', url);
       renderUI();
     });
   });
 
   document.querySelectorAll('[data-qr]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (state.qrTarget === btn.dataset.qr) return;
       state.qrTarget = btn.dataset.qr;
-      renderUI();
+      renderQr();
     });
   });
 
@@ -572,13 +588,10 @@ function bindEvents() {
   document.getElementById('printCardBtn').addEventListener('click', () => window.print());
 }
 
-async function init() {
-  bindEvents();
-  renderUI();
-  if (document.fonts && document.fonts.ready) {
-    await document.fonts.ready;
-    renderUI();
-  }
-}
-
-init();
+// Canvas text does not repaint automatically when a new language loads more glyphs.
+document.fonts?.addEventListener('loadingdone', () => {
+  drawFront(document.getElementById('frontCanvas'));
+  drawBack(document.getElementById('backCanvas'));
+});
+bindEvents();
+renderUI();

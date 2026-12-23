@@ -51,6 +51,15 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
+[hidden] {
+  display: none !important;
+}
+
+picture {
+  display: block;
+  height: 100%;
+}
+
 img {
   display: block;
   max-width: 100%;
@@ -1523,6 +1532,7 @@ button, input, textarea {
 
 .price-card .btn {
   width: 100%;
+  white-space: normal;
 }
 
 /* ---------------- COVERAGE & REVIEWS ---------------- */
@@ -1830,6 +1840,7 @@ button, input, textarea {
 }
 
 .msg-preview {
+  overflow-wrap: anywhere;
   background: var(--bg-paper);
   border: 1px dashed var(--line-strong);
   border-radius: 14px;
@@ -2129,6 +2140,11 @@ button, input, textarea {
 }
 
 @media (max-width: 620px) {
+  .btn {
+    white-space: normal;
+    text-align: center;
+  }
+
   .container {
     width: calc(100% - 28px);
   }

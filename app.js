@@ -13,6 +13,23 @@ const SERVICE_IMAGES = {
   hotel: '/assets/mini-hotel.jpg',
 };
 
+// Only bundled photos have AVIF variants. Custom posts can use any image URL.
+const PHOTO_WIDTHS = {
+  '/assets/real/shepherd-park.jpg': 1000,
+  '/assets/real/leonid-doberman.jpg': 1000,
+  '/assets/real/leonid-tug-doberman.jpg': 1000,
+  '/assets/real/plyusha-frisbee-enhanced.jpg': 1100,
+  '/assets/real/fast-track-drug.jpg': 1100,
+  '/assets/mini-hotel.jpg': 1100,
+};
+
+function avifSrcset(path) {
+  const width = PHOTO_WIDTHS[path];
+  if (!width) return '';
+  const base = path.slice(0, -4);
+  return `${base}-640.avif 640w, ${base}.avif ${width}w`;
+}
+
 const MESSENGER_LABELS = {
   telegram: 'Telegram @Leonic66',
   instagram: 'Instagram',
@@ -52,9 +69,9 @@ function detectInitialLang() {
   if (path === '/en' || path.startsWith('/en/')) return 'en';
   const params = new URLSearchParams(window.location.search);
   const urlLang = params.get('lang');
-  if (urlLang && TRANSLATIONS[urlLang]) return urlLang;
+  if (Object.hasOwn(TRANSLATIONS, urlLang)) return urlLang;
   const saved = localStorage.getItem('terrak9_lang');
-  if (saved && TRANSLATIONS[saved]) return saved;
+  if (Object.hasOwn(TRANSLATIONS, saved)) return saved;
   return 'ru';
 }
 
@@ -122,6 +139,16 @@ function resolvePath(obj, path) {
   return path.split('.').reduce((acc, key) => (acc ? acc[key] : undefined), obj);
 }
 
+function renderCurrency() {
+  document.querySelectorAll('[data-price]').forEach((el) => {
+    const price = SITE_CONFIG.prices[el.dataset.price];
+    if (price !== undefined) el.textContent = formatMoney(price, state.currency);
+  });
+  document.querySelectorAll('[data-currency]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.currency === state.currency);
+  });
+}
+
 function renderStaticI18n() {
   const t = getT();
   document.documentElement.lang = state.lang;
@@ -135,21 +162,11 @@ function renderStaticI18n() {
 
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const val = resolvePath(t, el.dataset.i18n);
-    if (typeof val === 'string') el.textContent = val;
-  });
-
-  document.querySelectorAll('[data-price]').forEach((el) => {
-    const key = el.dataset.price;
-    if (SITE_CONFIG.prices[key] !== undefined) {
-      el.textContent = formatMoney(SITE_CONFIG.prices[key], state.currency);
-    }
+    if (typeof val === 'string' && el.textContent !== val) el.textContent = val;
   });
 
   document.querySelectorAll('[data-lang]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.lang === state.lang);
-  });
-  document.querySelectorAll('[data-currency]').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.currency === state.currency);
   });
 
   const primaryChannel = getActiveMessengers(state.lang)[0];
@@ -172,6 +189,8 @@ function renderStaticI18n() {
   if (instaFb) instaFb.href = SITE_CONFIG.facebookGroupUrl;
   const reviewsLink = document.getElementById('reviewsSocialLink');
   if (reviewsLink) reviewsLink.href = SITE_CONFIG.instagramUrl;
+  const clubLink = document.querySelector('[data-i18n="pricing.clubCardOpen"]');
+  if (clubLink) clubLink.href = `/club-card/?lang=${state.lang}`;
 
   const yearEl = document.getElementById('footerYear');
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
@@ -250,8 +269,7 @@ function renderHeroFunnels() {
 
   container.querySelectorAll('[data-jump-service]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.activeService = btn.dataset.jumpService;
-      renderServices();
+      selectService(btn.dataset.jumpService);
       document.getElementById('services')?.scrollIntoView({ behavior: 'smooth' });
     });
   });
@@ -292,6 +310,22 @@ function renderAbout() {
     .join('');
 }
 
+function updateTabs(container, selected) {
+  container.querySelectorAll('[role="tab"]').forEach((tab) => {
+    const active = tab === selected;
+    tab.classList.toggle('is-active', active);
+    tab.setAttribute('aria-selected', String(active));
+  });
+}
+
+function selectService(id) {
+  if (state.activeService === id) return;
+  state.activeService = id;
+  const tabs = document.getElementById('serviceTabs');
+  updateTabs(tabs, tabs.querySelector(`[data-service-tab="${id}"]`));
+  renderServicePanel();
+}
+
 function renderServices() {
   const t = getT();
   const tabsEl = document.getElementById('serviceTabs');
@@ -308,16 +342,20 @@ function renderServices() {
     .join('');
 
   tabsEl.querySelectorAll('[data-service-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.activeService = btn.dataset.serviceTab;
-      renderServices();
-    });
+    btn.addEventListener('click', () => selectService(btn.dataset.serviceTab));
   });
+  renderServicePanel();
+}
 
-  const item = t.services.items[state.activeService];
+function renderServicePanel() {
+  const item = getT().services.items[state.activeService];
   const img = document.getElementById('serviceImage');
   if (img) {
-    img.src = SERVICE_IMAGES[state.activeService];
+    const path = SERVICE_IMAGES[state.activeService];
+    if (img.getAttribute('src') !== path) {
+      img.parentElement.querySelector('source').srcset = avifSrcset(path);
+      img.src = path;
+    }
     img.alt = item.imageAlt;
   }
 
@@ -327,13 +365,7 @@ function renderServices() {
   document.getElementById('serviceTitle').textContent = item.title;
   document.getElementById('serviceDesc').textContent = item.desc;
 
-  const formattedPriceNote = item.priceNote
-    .replace('{single}', formatMoney(SITE_CONFIG.prices.singleSession, state.currency))
-    .replace('{base}', formatMoney(SITE_CONFIG.prices.basePack5, state.currency))
-    .replace('{groupSingle}', formatMoney(SITE_CONFIG.prices.groupSingle, state.currency))
-    .replace('{hotelDay}', formatMoney(SITE_CONFIG.prices.hotelDay, state.currency));
-
-  document.getElementById('servicePriceNote').textContent = formattedPriceNote;
+  renderServicePrice();
 
   document.getElementById('serviceBullets').innerHTML = item.bullets
     .map((b) => `<li>${b}</li>`)
@@ -342,6 +374,15 @@ function renderServices() {
   const ctaBtn = document.getElementById('serviceCtaBtn');
   ctaBtn.textContent = item.cta;
   ctaBtn.onclick = () => jumpToQuizWithService(state.activeService);
+}
+
+function renderServicePrice() {
+  const { priceNote } = getT().services.items[state.activeService];
+  const keys = { single: 'singleSession', base: 'basePack5', groupSingle: 'groupSingle', hotelDay: 'hotelDay' };
+  document.getElementById('servicePriceNote').textContent = priceNote.replace(
+    /\{(single|base|groupSingle|hotelDay)\}/g,
+    (_, key) => formatMoney(SITE_CONFIG.prices[keys[key]], state.currency)
+  );
 }
 
 function renderInstagram() {
@@ -362,24 +403,24 @@ function renderInstagram() {
 
   filtersEl.querySelectorAll('[data-insta-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (state.activeInstaFilter === btn.dataset.instaFilter) return;
       state.activeInstaFilter = btn.dataset.instaFilter;
-      renderInstagram();
+      updateTabs(filtersEl, btn);
+      filterPosts();
     });
   });
 
-  const posts =
-    state.activeInstaFilter === 'all'
-      ? SITE_CONFIG.instagramPosts
-      : SITE_CONFIG.instagramPosts.filter((p) => p.category === state.activeInstaFilter);
-
-  gridEl.innerHTML = posts
+  gridEl.innerHTML = SITE_CONFIG.instagramPosts
     .map(
       (post) => `
       <a class="insta-card ${post.type === 'reel' ? 'is-reel' : ''}" href="${post.url}" target="_blank" rel="noopener noreferrer">
         ${
           post.image
             ? `<div class="insta-card-media">
-                <img src="${post.image}" alt="${escapeHtml(post.title[state.lang] || post.title.ru)}" loading="lazy" />
+                <picture>
+                  ${PHOTO_WIDTHS[post.image] ? `<source type="image/avif" srcset="${avifSrcset(post.image)}" sizes="auto, (max-width: 900px) 100vw, (max-width: 1120px) 50vw, 400px" />` : ''}
+                  <img src="${post.image}" alt="${escapeHtml(post.title[state.lang] || post.title.ru)}" loading="lazy" decoding="async" />
+                </picture>
                 <span class="insta-date-pill insta-date-overlay">${post.type === 'reel' ? '▶ ' : ''}${post.date[state.lang] || post.date.ru}</span>
               </div>`
             : `<div class="insta-card-top">
@@ -401,6 +442,14 @@ function renderInstagram() {
     `
     )
     .join('');
+  filterPosts();
+
+  function filterPosts() {
+    const filter = state.activeInstaFilter;
+    SITE_CONFIG.instagramPosts.forEach((post, index) => {
+      gridEl.children[index].hidden = filter !== 'all' && post.category !== filter;
+    });
+  }
 }
 
 function renderHotelDeep() {
@@ -423,8 +472,9 @@ function renderHotelDeep() {
 
     timelineEl.querySelectorAll('[data-schedule-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        timelineEl.querySelector('.is-active')?.classList.remove('is-active');
         state.activeScheduleIdx = Number(btn.dataset.scheduleIdx);
-        renderHotelDeep();
+        btn.classList.add('is-active');
       });
     });
   }
@@ -650,7 +700,7 @@ function renderQuiz() {
         ${step.tasks
           .map(
             (task) => `
-            <button type="button" class="task-chip ${state.quizData.tasks.includes(task) ? 'is-selected' : ''}" data-task-chip="${encodeURIComponent(task)}">
+            <button type="button" class="task-chip ${state.quizData.tasks.includes(task) ? 'is-selected' : ''}" aria-pressed="${state.quizData.tasks.includes(task)}" data-task-chip="${encodeURIComponent(task)}">
               ${task}
             </button>
           `
@@ -671,7 +721,9 @@ function renderQuiz() {
         } else {
           state.quizData.tasks = [...state.quizData.tasks, val];
         }
-        renderQuiz();
+        const selected = state.quizData.tasks.includes(val);
+        btn.classList.toggle('is-selected', selected);
+        btn.setAttribute('aria-pressed', String(selected));
       });
     });
 
@@ -774,7 +826,7 @@ function renderFaq() {
           <span>${item.q}</span>
           <span class="faq-plus" aria-hidden="true">+</span>
         </button>
-        ${idx === state.openFaqIdx ? `<p class="faq-answer">${item.a}</p>` : ''}
+        <p class="faq-answer" ${idx === state.openFaqIdx ? '' : 'hidden'}>${item.a}</p>
       </div>
     `
     )
@@ -784,7 +836,12 @@ function renderFaq() {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.faqIdx);
       state.openFaqIdx = state.openFaqIdx === idx ? -1 : idx;
-      renderFaq();
+      list.querySelectorAll('[data-faq-idx]').forEach((trigger) => {
+        const open = Number(trigger.dataset.faqIdx) === state.openFaqIdx;
+        trigger.setAttribute('aria-expanded', String(open));
+        trigger.parentElement.classList.toggle('is-open', open);
+        trigger.nextElementSibling.hidden = !open;
+      });
     });
   });
 }
@@ -832,6 +889,7 @@ function escapeHtml(str) {
 
 function renderAll() {
   renderStaticI18n();
+  renderCurrency();
   renderHeroFunnels();
   renderStats();
   renderAbout();
@@ -850,7 +908,7 @@ function bindGlobalControls() {
   document.querySelectorAll('[data-lang]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const lang = btn.dataset.lang;
-      if (!TRANSLATIONS[lang]) return;
+      if (!Object.hasOwn(TRANSLATIONS, lang) || lang === state.lang) return;
       state.lang = lang;
       localStorage.setItem('terrak9_lang', lang);
       const targetPath = lang === 'ru' ? '/' : `/${lang}/`;
@@ -877,9 +935,12 @@ function bindGlobalControls() {
 
   document.querySelectorAll('[data-currency]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (state.currency === btn.dataset.currency) return;
       state.currency = btn.dataset.currency;
       localStorage.setItem('terrak9_currency', state.currency);
-      renderAll();
+      renderCurrency();
+      renderServicePrice();
+      renderPricing();
     });
   });
 

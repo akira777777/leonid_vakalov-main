@@ -107,9 +107,10 @@
   }
   </script>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="preload" href="/assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/fonts.css" />
+  <link rel="modulepreload" href="/config.js" />
+  <link rel="modulepreload" href="/i18n.js" />
 
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -131,12 +132,12 @@
       </a>
 
       <nav class="main-nav" aria-label="Primary navigation">
-        <a href="#about" data-i18n="nav.about">Об инструкторе</a>
-        <a href="#services" data-i18n="nav.services">Услуги</a>
-        <a href="#instagram" data-i18n="nav.instagram">Практика</a>
-        <a href="#mini-hotel" data-i18n="nav.hotel">Мини-гостиница</a>
-        <a href="#method" data-i18n="nav.method">Границы</a>
-        <a href="#pricing" data-i18n="nav.pricing">Цены</a>
+        <a href="#about" data-i18n="nav.about">O instruktoru</a>
+        <a href="#services" data-i18n="nav.services">Usluge</a>
+        <a href="#instagram" data-i18n="nav.instagram">Praksa</a>
+        <a href="#mini-hotel" data-i18n="nav.hotel">Mini-pansion</a>
+        <a href="#method" data-i18n="nav.method">Granice</a>
+        <a href="#pricing" data-i18n="nav.pricing">Cenovnik</a>
       </nav>
 
       <div class="header-controls">
@@ -146,12 +147,12 @@
         </div>
 
         <div class="segmented" role="group" aria-label="Language selector">
-          <button type="button" class="seg-btn is-active" data-lang="ru">RU</button>
-          <button type="button" class="seg-btn" data-lang="sr">SR</button>
+          <button type="button" class="seg-btn" data-lang="ru">RU</button>
+          <button type="button" class="seg-btn is-active" data-lang="sr">SR</button>
           <button type="button" class="seg-btn" data-lang="en">EN</button>
         </div>
 
-        <a href="#booking" class="btn btn-primary btn-sm header-cta" data-i18n="nav.book">Записаться</a>
+        <a href="#booking" class="btn btn-primary btn-sm header-cta" data-i18n="nav.book">Zakaži</a>
 
         <button type="button" class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Menu" aria-expanded="false">
           <span></span>
@@ -164,12 +165,12 @@
     <div class="mobile-drawer" id="mobileDrawer" hidden>
       <div class="container mobile-drawer-inner">
         <nav class="mobile-nav">
-          <a href="#about" data-i18n="nav.about">Об инструкторе</a>
-          <a href="#services" data-i18n="nav.services">Услуги</a>
-          <a href="#instagram" data-i18n="nav.instagram">Практика</a>
-          <a href="#mini-hotel" data-i18n="nav.hotel">Мини-гостиница</a>
-          <a href="#method" data-i18n="nav.method">Границы</a>
-          <a href="#pricing" data-i18n="nav.pricing">Цены</a>
+          <a href="#about" data-i18n="nav.about">O instruktoru</a>
+          <a href="#services" data-i18n="nav.services">Usluge</a>
+          <a href="#instagram" data-i18n="nav.instagram">Praksa</a>
+          <a href="#mini-hotel" data-i18n="nav.hotel">Mini-pansion</a>
+          <a href="#method" data-i18n="nav.method">Granice</a>
+          <a href="#pricing" data-i18n="nav.pricing">Cenovnik</a>
         </nav>
         <div class="mobile-drawer-controls">
           <div class="segmented" role="group" aria-label="Currency selector mobile">
@@ -177,12 +178,12 @@
             <button type="button" class="seg-btn" data-currency="EUR">EUR</button>
           </div>
           <div class="segmented" role="group" aria-label="Language selector mobile">
-            <button type="button" class="seg-btn is-active" data-lang="ru">RU</button>
-            <button type="button" class="seg-btn" data-lang="sr">SR</button>
+            <button type="button" class="seg-btn" data-lang="ru">RU</button>
+            <button type="button" class="seg-btn is-active" data-lang="sr">SR</button>
             <button type="button" class="seg-btn" data-lang="en">EN</button>
           </div>
         </div>
-        <a href="#booking" class="btn btn-primary btn-full" data-i18n="nav.book">Записаться</a>
+        <a href="#booking" class="btn btn-primary btn-full" data-i18n="nav.book">Zakaži</a>
       </div>
     </div>
   </header>
@@ -192,10 +193,10 @@
     <section class="hero">
       <div class="container">
         <div class="hero-grid">
-          <div class="hero-copy reveal">
+          <div class="hero-copy">
             <div class="eyebrow-pill">
               <span class="live-dot" aria-hidden="true"></span>
-              <span data-i18n="hero.eyebrow"></span>
+              <span data-i18n="hero.eyebrow">Leonid Vakalov · Beograd &amp; Novi Sad · Otvoreni park &amp; dolazak · SR / RU / EN</span>
             </div>
 
             <h1 class="hero-title">
@@ -203,37 +204,40 @@
               <em data-i18n="hero.titleLine2">i partner u sportu</em>
             </h1>
 
-            <p class="hero-subtitle" data-i18n="hero.subtitle"></p>
+            <p class="hero-subtitle" data-i18n="hero.subtitle">Instruktor za dresuru i sport sa psima. Dolazak na adresu, grupe sportskog usavršavanja u otvorenom parku bez ograde i kamerni mini-pansion sa sportskom obukom.</p>
 
             <div class="hero-actions">
-              <a href="#booking" class="btn btn-primary btn-lg" data-i18n="hero.ctaPrimary">Подобрать программу</a>
-              <a href="https://t.me/Leonic66" class="btn btn-outline btn-lg" id="heroDirectMessengerBtn" target="_blank" rel="noopener noreferrer">
-                <span data-i18n="hero.ctaSecondary">Написать в Telegram</span>
+              <a href="#booking" class="btn btn-primary btn-lg" data-i18n="hero.ctaPrimary">Izaberi program</a>
+              <a href="viber://chat?number=%2B381621976540" class="btn btn-outline btn-lg" id="heroDirectMessengerBtn" target="_blank" rel="noopener noreferrer">
+                <span data-i18n="hero.ctaSecondary">Piši na Viber</span>
                 <span class="arrow-icon" aria-hidden="true">→</span>
               </a>
             </div>
           </div>
 
-          <div class="hero-media reveal reveal-delay-1">
+          <div class="hero-media">
             <div class="hero-photo-frame">
-              <img src="/assets/real/hero-leonid-enhanced.jpg" alt="Леонид Вакалов в работе с доберманом на открытом воздухе" loading="eager" />
+              <picture>
+                <source type="image/avif" srcset="/assets/real/hero-leonid-enhanced-768.avif 768w, /assets/real/hero-leonid-enhanced.avif 1344w" sizes="(max-width: 900px) 100vw, (max-width: 1260px) 47vw, 555px" />
+                <img src="/assets/real/hero-leonid-enhanced.jpg" alt="Леонид Вакалов в работе с доберманом на открытом воздухе" loading="eager" width="1344" height="756" fetchpriority="high" />
+              </picture>
               <div class="hero-photo-scrim" aria-hidden="true"></div>
               <div class="hero-caption-top">
-                <span data-i18n="hero.badgeLimit">Белград & Нови-Сад</span>
+                <span data-i18n="hero.badgeLimit">Beograd &amp; Novi Sad</span>
               </div>
               <div class="hero-telemetry">
                 <div class="telemetry-item">
-                  <span class="telemetry-label" data-i18n="hero.badgeSingleLabel">1 занятие</span>
+                  <span class="telemetry-label" data-i18n="hero.badgeSingleLabel">1 čas</span>
                   <strong class="telemetry-value" data-price="singleSession">3 000 RSD</strong>
                 </div>
                 <div class="telemetry-divider" aria-hidden="true"></div>
                 <div class="telemetry-item">
-                  <span class="telemetry-label" data-i18n="hero.badgePriceLabel">База · 5 занятий</span>
+                  <span class="telemetry-label" data-i18n="hero.badgePriceLabel">Osnova · 5 časova</span>
                   <strong class="telemetry-value accent" data-price="basePack5">15 000 RSD</strong>
                 </div>
               </div>
             </div>
-            <p class="photo-footnote" data-i18n="hero.imageCaption"></p>
+            <p class="photo-footnote" data-i18n="hero.imageCaption">Otvoreni park i realno gradsko okruženje · Praktična i sportska kinologija</p>
           </div>
         </div>
 
@@ -268,7 +272,10 @@
 
           <div class="about-right-col">
             <div class="about-portrait-card">
-              <img src="/assets/real/leonid-doberman.jpg" alt="Леонид Вакалов с доберманом на тренировке" loading="lazy" />
+              <picture>
+                <source type="image/avif" srcset="/assets/real/leonid-doberman-640.avif 640w, /assets/real/leonid-doberman.avif 1000w" sizes="auto, (max-width: 900px) 100vw, (max-width: 1260px) 48vw, 580px" />
+                <img src="/assets/real/leonid-doberman.jpg" alt="Леонид Вакалов с доберманом на тренировке" loading="lazy" decoding="async" />
+              </picture>
             </div>
             <div class="credentials-stack" id="credentialsStack"></div>
           </div>
@@ -289,7 +296,10 @@
 
         <div class="service-panel reveal" id="servicePanel">
           <div class="service-visual">
-            <img id="serviceImage" src="/assets/real/shepherd-park.jpg" alt="" loading="lazy" />
+            <picture>
+              <source type="image/avif" srcset="/assets/real/shepherd-park-640.avif 640w, /assets/real/shepherd-park.avif 1000w" sizes="auto, (max-width: 900px) 100vw, (max-width: 1260px) 48vw, 580px" />
+              <img id="serviceImage" src="/assets/real/shepherd-park.jpg" alt="" loading="lazy" decoding="async" />
+            </picture>
             <div class="service-visual-badge">
               <span id="serviceMetricLabel"></span>
               <strong id="serviceMetricValue"></strong>
@@ -356,7 +366,10 @@
 
           <div class="hotel-side reveal reveal-delay-1">
             <div class="hotel-photo-card">
-              <img src="/assets/mini-hotel.jpg" alt="Boutique dog mini-hotel suite" loading="lazy" />
+              <picture>
+                <source type="image/avif" srcset="/assets/mini-hotel-640.avif 640w, /assets/mini-hotel.avif 1100w" sizes="auto, (max-width: 900px) 100vw, (max-width: 1260px) 48vw, 580px" />
+                <img src="/assets/mini-hotel.jpg" alt="Boutique dog mini-hotel suite" loading="lazy" decoding="async" />
+              </picture>
             </div>
             <div class="pillars-stack" id="hotelPillars"></div>
           </div>
@@ -428,7 +441,7 @@
             <p data-i18n="pricing.clubBannerText"></p>
           </div>
           <div class="club-banner-actions">
-            <a href="/club-card/" class="btn btn-outline" data-i18n="pricing.clubCardOpen">Otvori karticu sa QR →</a>
+            <a href="/club-card/?lang=sr" class="btn btn-outline" data-i18n="pricing.clubCardOpen">Otvori karticu sa QR →</a>
             <button type="button" class="btn btn-primary" id="clubBannerCtaBtn" data-i18n="pricing.clubCta">Pitaj za klubsku karticu</button>
           </div>
         </div>

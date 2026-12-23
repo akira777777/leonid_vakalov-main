@@ -107,9 +107,10 @@
   }
   </script>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="preload" href="/assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/fonts.css" />
+  <link rel="modulepreload" href="/config.js" />
+  <link rel="modulepreload" href="/i18n.js" />
 
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -192,10 +193,10 @@
     <section class="hero">
       <div class="container">
         <div class="hero-grid">
-          <div class="hero-copy reveal">
+          <div class="hero-copy">
             <div class="eyebrow-pill">
               <span class="live-dot" aria-hidden="true"></span>
-              <span data-i18n="hero.eyebrow"></span>
+              <span data-i18n="hero.eyebrow">Леонид Вакалов · Белград &amp; Нови-Сад · Открытый парк &amp; выезд · RU / SR / EN</span>
             </div>
 
             <h1 class="hero-title">
@@ -203,7 +204,7 @@
               <em data-i18n="hero.titleLine2">и партнёр в спорте</em>
             </h1>
 
-            <p class="hero-subtitle" data-i18n="hero.subtitle"></p>
+            <p class="hero-subtitle" data-i18n="hero.subtitle">Инструктор по дрессировке и спорту с собаками. Выездные занятия, группы спортивного совершенствования в парке на неогороженном участке и камерная мини-гостиница со спортивной дрессировкой.</p>
 
             <div class="hero-actions">
               <a href="#booking" class="btn btn-primary btn-lg" data-i18n="hero.ctaPrimary">Подобрать программу</a>
@@ -214,12 +215,15 @@
             </div>
           </div>
 
-          <div class="hero-media reveal reveal-delay-1">
+          <div class="hero-media">
             <div class="hero-photo-frame">
-              <img src="/assets/real/hero-leonid-enhanced.jpg" alt="Леонид Вакалов в работе с доберманом на открытом воздухе" loading="eager" />
+              <picture>
+                <source type="image/avif" srcset="/assets/real/hero-leonid-enhanced-768.avif 768w, /assets/real/hero-leonid-enhanced.avif 1344w" sizes="(max-width: 900px) 100vw, (max-width: 1260px) 47vw, 555px" />
+                <img src="/assets/real/hero-leonid-enhanced.jpg" alt="Леонид Вакалов в работе с доберманом на открытом воздухе" loading="eager" width="1344" height="756" fetchpriority="high" />
+              </picture>
               <div class="hero-photo-scrim" aria-hidden="true"></div>
               <div class="hero-caption-top">
-                <span data-i18n="hero.badgeLimit">Белград & Нови-Сад</span>
+                <span data-i18n="hero.badgeLimit">Белград &amp; Нови-Сад</span>
               </div>
               <div class="hero-telemetry">
                 <div class="telemetry-item">
@@ -233,7 +237,7 @@
                 </div>
               </div>
             </div>
-            <p class="photo-footnote" data-i18n="hero.imageCaption"></p>
+            <p class="photo-footnote" data-i18n="hero.imageCaption">Открытый парк и живая городская среда · Практическая и спортивная кинология</p>
           </div>
         </div>
 
@@ -268,7 +272,10 @@
 
           <div class="about-right-col">
             <div class="about-portrait-card">
-              <img src="/assets/real/leonid-doberman.jpg" alt="Леонид Вакалов с доберманом на тренировке" loading="lazy" />
+              <picture>
+                <source type="image/avif" srcset="/assets/real/leonid-doberman-640.avif 640w, /assets/real/leonid-doberman.avif 1000w" sizes="auto, (max-width: 900px) 100vw, (max-width: 1260px) 48vw, 580px" />
+                <img src="/assets/real/leonid-doberman.jpg" alt="Леонид Вакалов с доберманом на тренировке" loading="lazy" decoding="async" />
+              </picture>
             </div>
             <div class="credentials-stack" id="credentialsStack"></div>
           </div>
@@ -289,7 +296,10 @@
 
         <div class="service-panel reveal" id="servicePanel">
           <div class="service-visual">
-            <img id="serviceImage" src="/assets/real/shepherd-park.jpg" alt="" loading="lazy" />
+            <picture>
+              <source type="image/avif" srcset="/assets/real/shepherd-park-640.avif 640w, /assets/real/shepherd-park.avif 1000w" sizes="auto, (max-width: 900px) 100vw, (max-width: 1260px) 48vw, 580px" />
+              <img id="serviceImage" src="/assets/real/shepherd-park.jpg" alt="" loading="lazy" decoding="async" />
+            </picture>
             <div class="service-visual-badge">
               <span id="serviceMetricLabel"></span>
               <strong id="serviceMetricValue"></strong>
@@ -356,7 +366,10 @@
 
           <div class="hotel-side reveal reveal-delay-1">
             <div class="hotel-photo-card">
-              <img src="/assets/mini-hotel.jpg" alt="Boutique dog mini-hotel suite" loading="lazy" />
+              <picture>
+                <source type="image/avif" srcset="/assets/mini-hotel-640.avif 640w, /assets/mini-hotel.avif 1100w" sizes="auto, (max-width: 900px) 100vw, (max-width: 1260px) 48vw, 580px" />
+                <img src="/assets/mini-hotel.jpg" alt="Boutique dog mini-hotel suite" loading="lazy" decoding="async" />
+              </picture>
             </div>
             <div class="pillars-stack" id="hotelPillars"></div>
           </div>
@@ -428,7 +441,7 @@
             <p data-i18n="pricing.clubBannerText"></p>
           </div>
           <div class="club-banner-actions">
-            <a href="/club-card/" class="btn btn-outline" data-i18n="pricing.clubCardOpen">Открыть карту с QR →</a>
+            <a href="/club-card/?lang=ru" class="btn btn-outline" data-i18n="pricing.clubCardOpen">Открыть карту с QR →</a>
             <button type="button" class="btn btn-primary" id="clubBannerCtaBtn" data-i18n="pricing.clubCta">Узнать про клубную карту</button>
           </div>
         </div>
