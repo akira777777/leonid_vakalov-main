@@ -1,7 +1,7 @@
 /**
  * Полноценная локализация RU / SR / EN под реальный профиль Леонида Вакалова
  * (@vakalovleonid / @Leonic66 / @montedog): инструктор по дрессировке и спорту с собаками,
- * основатель «Фаст-трек», инструктор (школа МГКСС) и эксперт по породам, Белград и Нови-Сад.
+ * основатель «Фаст-трек», классическая школа дрессировки и экспертиза по породам, Белград и Нови-Сад.
  */
 export const TRANSLATIONS = {
   ru: {
@@ -43,14 +43,14 @@ export const TRANSLATIONS = {
       eyebrow: 'Инструктор и подход',
       title: 'Леонид Вакалов — инструктор по дрессировке и спорту с собаками',
       lead: 'Я принципиально называю себя не «универсальным кинологом обо всём», а инструктором по дрессировке и спорту с собаками. Работаю ради живого процесса, честного контакта и измеримого результата.',
-      story: 'Основатель спортивной дисциплины «Фаст-трек» (публикации в журнале «ДРУГ»), инструктор по дрессировке (диплом МГКСС) и эксперт по породам. Веду индивидуальные выездные занятия, открытые парковые группы и спортивную подготовку собак в Белграде и Нови-Саде.',
+      story: 'Основатель спортивной дисциплины «Фаст-трек» (публикации в журнале «ДРУГ»), инструктор классической школы дрессировки и эксперт по породам. Веду индивидуальные выездные занятия, открытые парковые группы и спортивную подготовку собак в Белграде и Нови-Саде.',
       ctaInsta: 'Instagram @vakalovleonid',
       ctaTgGroup: 'Telegram-группа @montedog',
       ctaTg: 'Личка @Leonic66',
       credentials: [
         { tag: 'Современный спорт', title: 'Спорт с собаками и авторские дисциплины', text: 'BH, академический трек, академическая эстафета, фри-джилити, основатель дисциплины «Фаст-трек» (журнал «ДРУГ»).' },
         { tag: 'Понимание собаки', title: 'Работа с темпераментом (ВНД) и мотивацией', text: 'Подбираю нагрузку и коммуникацию под характер и нервную систему конкретной собаки — от активных овчарок и доберманов до мини-пород.' },
-        { tag: 'Школа и экспертиза', title: 'Диплом МГКСС и экспертиза по породам', text: 'Классическая школа дрессировки и глубокое знание породных особенностей и поведения, помогающее выстроить устойчивое партнёрство в городе и спорте.' },
+        { tag: 'Школа и экспертиза', title: 'Классическая школа дрессировки и экспертиза по породам', text: 'Прочная инструкторская база и глубокое знание породных особенностей и поведения, помогающее выстроить устойчивое партнёрство в городе и спорте.' },
       ],
     },
     services: {
@@ -386,14 +386,14 @@ export const TRANSLATIONS = {
       eyebrow: 'Instruktor i pristup',
       title: 'Leonid Vakalov — instruktor za dresuru i sport sa psima',
       lead: 'Svesno sebe ne nazivam opštim „kinologom za sve“, već instruktorom za dresuru i sport sa psima. Radim zbog pravog procesa, jasnog kontakta i merljivog rezultata.',
-      story: 'Osnivač sportske discipline „Fast-Track“ (objavljeno u časopisu „DRUG“), diplomirani instruktor dresure (klasična škola MGKSS) i ekspert za rase. Vodim individualne treninge na terenu, grupe usavršavanja u otvorenom parku i sportsku obuku pasa u Beogradu i Novom Sadu.',
+      story: 'Osnivač sportske discipline „Fast-Track“ (objavljeno u časopisu „DRUG“), instruktor klasične škole dresure i ekspert za rase. Vodim individualne treninge na terenu, grupe usavršavanja u otvorenom parku i sportsku obuku pasa u Beogradu i Novom Sadu.',
       ctaInsta: 'Instagram @vakalovleonid',
       ctaTgGroup: 'Telegram grupa @montedog',
       ctaTg: 'Direktno @Leonic66',
       credentials: [
         { tag: 'Savremeni sport', title: 'Sport sa psima i autorske discipline', text: 'BH, akademski trek, akademska štafeta, fri-džiliti i osnivač discipline „Fast-Track“ (časopis „DRUG“).' },
         { tag: 'Razumevanje psa', title: 'Rad prema temperamentu (VND) i motivaciji', text: 'Prilagođavam trening karakteru i nervnom sistemu svakog psa — od aktivnih ovčara i dobermana do malih rasa.' },
-        { tag: 'Škola i ekspertiza', title: 'Klasična škola dresure (MGKSS) i ekspertiza rasa', text: 'Klasična instruktorska baza i duboko razumevanje osobina rasa i ponašanja za stabilno partnerstvo u gradu i sportu.' },
+        { tag: 'Škola i ekspertiza', title: 'Klasična škola dresure i ekspertiza rasa', text: 'Čvrsta instruktorska baza i duboko razumevanje osobina rasa i ponašanja za stabilno partnerstvo u gradu i sportu.' },
       ],
     },
     services: {
@@ -729,14 +729,14 @@ export const TRANSLATIONS = {
       eyebrow: 'The Instructor',
       title: 'Leonid Vakalov — Dog Training & Sport Instructor',
       lead: 'I intentionally call myself a dog training & sport instructor — not a generic "fix-everything" trainer. I work for genuine craft, clear communication, and tangible results.',
-      story: 'Founder of the Fast-Track sport discipline (featured in DRUG magazine), certified dog training instructor (classic MGKSS school), and breed expert. I run private mobile coaching, open-park refinement groups, and sport training in Belgrade and Novi Sad.',
+      story: 'Founder of the Fast-Track sport discipline (featured in DRUG magazine), classic-school dog training instructor, and breed expert. I run private mobile coaching, open-park refinement groups, and sport training in Belgrade and Novi Sad.',
       ctaInsta: 'Instagram @vakalovleonid',
       ctaTgGroup: 'Telegram Group @montedog',
       ctaTg: 'DM @Leonic66',
       credentials: [
         { tag: 'Modern Sport', title: 'Canine Sports & Original Disciplines', text: 'BH, Academic Track, Academic Relay, Free-Gility, and founder of Fast-Track (featured in DRUG magazine).' },
         { tag: 'Dog-First Craft', title: 'Temperament (VND) & Motivation', text: 'Training tailored to each dog’s individual drive and character — from energetic shepherds and Dobermans to toy breeds.' },
-        { tag: 'School & Expertise', title: 'Classic Training School (MGKSS) & Breed Expertise', text: 'Classic service-dog training foundation paired with deep breed insight and behavioral understanding to build dependable partnership in the city and in sport.' },
+        { tag: 'School & Expertise', title: 'Classic Training School & Breed Expertise', text: 'Solid service-dog training foundation paired with deep breed insight and behavioral understanding to build dependable partnership in the city and in sport.' },
       ],
     },
     services: {
