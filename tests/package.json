@@ -2,9 +2,12 @@
   "name": "leonid-vakalov-site-tests",
   "private": true,
   "scripts": {
-    "test": "node --test booking.test.cjs site.test.cjs"
+    "check": "node --test sync.test.mjs booking.test.cjs",
+    "test": "npm run check && node --test site.test.cjs"
   },
   "devDependencies": {
-    "playwright-core": "1.62.1"
+    "jsqr": "1.4.0",
+    "playwright-core": "1.62.1",
+    "qrcode": "1.5.4"
   }
 }

@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Клубная карта мини-гостиницы (−5% / −10%) с QR-кодом · Леонид Вакалов</title>
   <meta name="description" content="Накопительная клубная карта мини-гостиницы Леонида Вакалова (2-й визит −5%, с 3-го визита −10% макс.) с QR-кодом и выгрузкой PNG 300 DPI." />
+  <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#17251D" />
+  <link rel="canonical" href="https://leonidvakalov.cloud/club-card/" />
 
   <link rel="preload" href="/assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/fonts.css" />
@@ -67,7 +69,7 @@
           <div class="card-block">
             <div class="card-block-label">
               <span id="backLabel">Оборотная сторона с QR-кодом</span>
-              <span class="mono-dim" id="activeQrUrlBadge">leonid-vakalov.vercel.app</span>
+              <span class="mono-dim" id="activeQrUrlBadge"></span>
             </div>
             <div class="card-frame">
               <canvas id="backCanvas" width="1011" height="638" aria-label="Оборотная сторона клубной карты с QR-кодом"></canvas>
@@ -83,10 +85,10 @@
             <div class="field-group">
               <label class="field-label" id="qrTargetLabel">Куда ведёт QR-код</label>
               <div class="qr-target-grid" id="qrTargetGrid">
-                <button type="button" class="qr-target-btn is-active" data-qr="site">Сайт (leonid-vakalov.vercel.app)</button>
-                <button type="button" class="qr-target-btn" data-qr="telegram">Telegram @Leonic66</button>
-                <button type="button" class="qr-target-btn" data-qr="group">TG-группа @montedog</button>
-                <button type="button" class="qr-target-btn" data-qr="instagram">Instagram @vakalovleonid</button>
+                <button type="button" class="qr-target-btn is-active" data-qr="site">Сайт</button>
+                <button type="button" class="qr-target-btn" data-qr="telegram">Telegram</button>
+                <button type="button" class="qr-target-btn" data-qr="group">TG-группа</button>
+                <button type="button" class="qr-target-btn" data-qr="instagram">Instagram</button>
               </div>
             </div>
 
@@ -123,6 +125,7 @@
     </div>
   </main>
 
+  <script type="module" src="/tracking.js"></script>
   <script type="module" src="/club-card/club-card.js"></script>
 </body>
 </html>

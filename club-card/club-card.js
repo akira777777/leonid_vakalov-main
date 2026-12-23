@@ -1,6 +1,12 @@
 import { SITE_CONFIG } from '/config.js';
 import { QR_MATRICES } from '/club-card/qr-matrices.js';
 
+const QR_SHORT_LABELS = Object.fromEntries(
+  Object.entries(QR_MATRICES).map(([id, { url }]) => [
+    id, url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''),
+  ]),
+);
+
 const COPY = {
   ru: {
     backToSite: '← На сайт',
@@ -12,10 +18,10 @@ const COPY = {
     settingsHeading: 'Настройка карты',
     qrTargetLabel: 'Куда ведёт QR-код',
     qrTargets: {
-      site: 'Сайт (leonid-vakalov.vercel.app)',
-      telegram: 'Telegram @Leonic66',
-      group: 'TG-группа @montedog',
-      instagram: 'Instagram @vakalovleonid',
+      site: `Сайт (${QR_SHORT_LABELS.site})`,
+      telegram: `Telegram @${SITE_CONFIG.telegramUsername}`,
+      group: `TG-группа ${SITE_CONFIG.telegramGroupHandle}`,
+      instagram: `Instagram ${SITE_CONFIG.instagramHandle}`,
     },
     ownerLabel: 'Имя владельца (необязательно)',
     ownerPlaceholder: 'Например: Александр (или пусто для тиража)',
@@ -61,10 +67,10 @@ const COPY = {
     settingsHeading: 'Podešavanje kartice',
     qrTargetLabel: 'Gde vodi QR kod',
     qrTargets: {
-      site: 'Sajt (leonid-vakalov.vercel.app)',
-      telegram: 'Telegram @Leonic66',
-      group: 'TG grupa @montedog',
-      instagram: 'Instagram @vakalovleonid',
+      site: `Sajt (${QR_SHORT_LABELS.site})`,
+      telegram: `Telegram @${SITE_CONFIG.telegramUsername}`,
+      group: `TG grupa ${SITE_CONFIG.telegramGroupHandle}`,
+      instagram: `Instagram ${SITE_CONFIG.instagramHandle}`,
     },
     ownerLabel: 'Ime vlasnika (opciono)',
     ownerPlaceholder: 'Npr. Nikola (ili prazno za štampu)',
@@ -110,10 +116,10 @@ const COPY = {
     settingsHeading: 'Card Settings',
     qrTargetLabel: 'QR Destination',
     qrTargets: {
-      site: 'Website (leonid-vakalov.vercel.app)',
-      telegram: 'Telegram @Leonic66',
-      group: 'TG Group @montedog',
-      instagram: 'Instagram @vakalovleonid',
+      site: `Website (${QR_SHORT_LABELS.site})`,
+      telegram: `Telegram @${SITE_CONFIG.telegramUsername}`,
+      group: `TG Group ${SITE_CONFIG.telegramGroupHandle}`,
+      instagram: `Instagram ${SITE_CONFIG.instagramHandle}`,
     },
     ownerLabel: 'Owner Name (optional)',
     ownerPlaceholder: 'e.g. David (or blank for print batch)',
@@ -151,16 +157,9 @@ const COPY = {
   },
 };
 
-const QR_SHORT_LABELS = {
-  site: 'leonid-vakalov.vercel.app',
-  telegram: 't.me/Leonic66',
-  group: 't.me/montedog',
-  instagram: 'instagram.com/vakalovleonid',
-};
-
 const urlLang = new URLSearchParams(location.search).get('lang');
 const state = {
-  lang: Object.hasOwn(COPY, urlLang) ? urlLang : localStorage.getItem('terrak9_lang') || 'ru',
+  lang: Object.hasOwn(COPY, urlLang) ? urlLang : (() => { try { return localStorage.getItem('terrak9_lang'); } catch { return null; } })() || 'ru',
   qrTarget: 'site',
   owner: '',
   dog: '',
@@ -419,7 +418,7 @@ function drawBack(canvas) {
   ctx.fillStyle = '#17251D';
   ctx.font = '500 17px "JetBrains Mono", monospace';
   ctx.fillText(`TG: @${SITE_CONFIG.telegramUsername}  ·  ${SITE_CONFIG.telegramGroupHandle}`, 64, 534);
-  ctx.fillText(`IG: ${SITE_CONFIG.instagramHandle}  ·  leonid-vakalov.vercel.app`, 64, 566);
+  ctx.fillText(`IG: ${SITE_CONFIG.instagramHandle}  ·  ${QR_SHORT_LABELS.site}`, 64, 566, 880);
 
   // Right Column: Scannable QR card
   const boxX = 650;
@@ -458,7 +457,7 @@ function drawBack(canvas) {
 
   ctx.fillStyle = '#17251D';
   ctx.font = '600 14px "JetBrains Mono", monospace';
-  ctx.fillText(QR_SHORT_LABELS[state.qrTarget], boxX + boxW / 2, startY + actualSize + 62);
+  ctx.fillText(QR_SHORT_LABELS[state.qrTarget], boxX + boxW / 2, startY + actualSize + 62, boxW - 20);
 
   const cardNoText = (state.cardNo.trim() || 'LV-001').toUpperCase();
   ctx.textAlign = 'right';

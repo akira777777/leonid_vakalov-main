@@ -5,8 +5,8 @@
   --ink-forest: #17251D;
   --ink-body: #2D3B33;
   --ink-muted: #5A6960;
-  --accent-terra: #B85835;
-  --accent-terra-hover: #9B4628;
+  --accent-terra: #A04626;
+  --accent-terra-hover: #86381D;
   --accent-copper: #D98562;
   --accent-sage: #2D4A3A;
   --line: rgba(23, 37, 29, 0.12);
@@ -38,7 +38,7 @@ body {
   background-color: var(--bg-paper);
   line-height: 1.62;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
   padding-bottom: 68px;
 }
 
@@ -69,6 +69,19 @@ img {
 a {
   color: inherit;
   text-decoration: none;
+}
+
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+.seg-btn:focus-visible,
+.service-tab:focus-visible,
+.quiz-opt:focus-visible,
+.task-chip:focus-visible,
+.insta-card:focus-visible,
+.mobile-menu-toggle:focus-visible {
+  outline: 2px solid var(--accent-terra);
+  outline-offset: 2px;
 }
 
 button, input, textarea {
@@ -2082,6 +2095,7 @@ button, input, textarea {
   border-radius: 999px;
   background: rgba(23, 37, 29, 0.94);
   backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: var(--bg-paper);
   border: 1px solid rgba(246, 243, 236, 0.16);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
@@ -2107,13 +2121,13 @@ button, input, textarea {
 }
 
 /* ---------------- REVEAL ANIMATION ---------------- */
-.reveal {
+html.js .reveal {
   opacity: 0;
   transform: translateY(16px);
   transition: opacity 0.55s ease, transform 0.55s ease;
 }
 
-.reveal.is-visible {
+html.js .reveal.is-visible {
   opacity: 1;
   transform: none;
 }
@@ -2122,6 +2136,7 @@ button, input, textarea {
 .reveal-delay-2 { transition-delay: 0.16s; }
 
 @media (prefers-reduced-motion: reduce) {
+  html.js .reveal,
   .reveal {
     opacity: 1;
     transform: none;
@@ -2192,10 +2207,6 @@ button, input, textarea {
 
   .pricing-grid,
   .quiz-options {
-    grid-template-columns: 1fr;
-  }
-
-  .stats-grid {
     grid-template-columns: 1fr;
   }
 

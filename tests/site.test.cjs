@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
+const jsQR = require('jsqr');
 
 let browser;
 before(async () => {
@@ -57,14 +58,14 @@ for (const [lang, route, channel] of [['ru', '/', 't.me'], ['en', '/en/', 'wa.me
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[data-i18n]')]
       .filter(el => !el.textContent.trim()).map(el => el.dataset.i18n)), []);
     assert.equal(await page.locator('.price-card').count(), 4);
-    assert.equal(await page.locator('.insta-card').count(), 6);
+    assert.equal(await page.locator('.insta-card').count(), 16);
     const images = await page.evaluate(() => Promise.all([...document.images].map(async img => {
       img.loading = 'eager';
       await img.decode();
       return img.currentSrc;
     })));
     assert.ok(images.every(src => src.endsWith('.avif')));
-    assert.equal(new Set(images).size, 7);
+    assert.equal(new Set(images).size, 19);
     await checkWidths(page);
     await page.click('#mobileMenuToggle');
     assert.ok(await page.isVisible('#mobileDrawer'));
@@ -108,7 +109,7 @@ test('Services, filters, schedule, FAQ, discount and persisted currency', async 
     assert.ok(src.includes(file), src);
   }
   const firstPost = await page.locator('.insta-card').first().elementHandle();
-  for (const [key, count] of [['sport', 3], ['method', 3], ['all', 6]]) {
+  for (const [key, count] of [['sport', 8], ['method', 8], ['all', 16]]) {
     await page.click(`[data-insta-filter="${key}"]`);
     assert.equal(await page.locator('.insta-card:visible').count(), count);
   }
@@ -126,7 +127,7 @@ test('Services, filters, schedule, FAQ, discount and persisted currency', async 
   assert.equal(await page.locator('[data-currency=EUR].is-active').count(), 3);
   assert.ok(await firstPost.evaluate(el => el.isConnected));
   await page.reload();
-  assert.match(await page.textContent('[data-price=singleSession]'), /26 €/);
+  assert.match(await page.textContent('#servicePriceNote'), /26 €/);
 });
 
 test('Booking keeps user input and generates the same message for each messenger', async t => {
@@ -195,24 +196,33 @@ test('Only explicit submission sends contact data, retries use one ID', async t 
 
 test('Mobile club card switches languages, changes QR and exports all PNGs', async t => {
   const page = await openPage(t, '/club-card/');
+  const { SITE_CONFIG: config } = await import('../config.js');
+  const targets = {
+    site: new URL(config.siteUrl).origin,
+    telegram: 'https://t.me/' + config.telegramUsername,
+    group: config.telegramGroupUrl,
+    instagram: config.instagramUrl,
+  };
   await checkWidths(page);
   for (const lang of ['sr', 'en', 'ru']) {
     await page.click(`[data-card-lang=${lang}]`);
     assert.equal(await page.getAttribute('html', 'lang'), lang);
+    assert.ok((await page.textContent('[data-qr=site]')).includes(new URL(targets.site).host));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   }
   await page.fill('#ownerInput', 'Анна');
   await page.fill('#dogInput', 'Тай');
   await page.fill('#cardNoInput', 'LV-042');
-  const codes = new Set();
-  for (const id of ['site', 'telegram', 'group', 'instagram']) {
+  for (const [id, url] of Object.entries(targets)) {
     await page.click(`[data-qr=${id}]`);
-    codes.add(await page.locator('#backCanvas').evaluate(canvas => {
-      const pixels = canvas.getContext('2d').getImageData(662, 100, 270, 260).data;
-      return pixels.reduce((sum, value) => (sum * 31 + value) >>> 0, 0);
-    }));
+    const pixels = await page.locator('#backCanvas').evaluate(canvas => {
+      const { data } = canvas.getContext('2d').getImageData(650, 82, 296, 296);
+      return Array.from(data);
+    });
+    const code = jsQR(Uint8ClampedArray.from(pixels), 296, 296);
+    assert.equal(code?.data, url, 'QR destination for ' + id);
+    assert.equal(await page.textContent('#activeQrUrlBadge'), url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''));
   }
-  assert.equal(codes.size, 4);
   for (const [side, width, height] of [['Front', 1011, 638], ['Back', 1011, 638], ['Both', 1107, 1420]]) {
     const [download] = await Promise.all([
       page.waitForEvent('download'), page.click(`#download${side}Btn`),

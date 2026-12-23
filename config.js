@@ -7,7 +7,7 @@
 export const SITE_CONFIG = {
   brandName: 'LEONID VAKALOV',
   brandShort: 'LV · K9',
-  siteUrl: 'https://leonid-vakalov.vercel.app',
+  siteUrl: 'https://leonidvakalov.cloud',
 
   // Аналитика (вставьте ID, чтобы автоматически включить трекинг Lead / Contact для Meta Ads и GA4)
   analytics: {
@@ -21,7 +21,7 @@ export const SITE_CONFIG = {
   telegramGroupUrl: 'https://t.me/montedog',
   instagramHandle: '@vakalovleonid',
   instagramUrl: 'https://www.instagram.com/vakalovleonid/',
-  facebookGroupUrl: 'https://m.facebook.com/groups/1815558478721666/?ref=share',
+  facebookGroupUrl: 'https://www.facebook.com/groups/1815558478721666/',
   googleMapsUrl: '', // Вставьте ссылку на реальную карточку Google Business Profile
 
   // Сербский номер телефона — автоматически включает Viber и WhatsApp на RU / SR / EN
@@ -38,8 +38,15 @@ export const SITE_CONFIG = {
     hotelDay: 2000,        // Мини-гостиница / сутки
   },
 
-  // Подборка реальных публикаций и Reels из @vakalovleonid с реальными фото
-  instagramPosts: [
+  // Фото, локальные MP4 и Reels с указанием источника.
+  gallery: [
+    {
+      category: 'sport',
+      image: '/assets/practice/pitch-1.avif',
+      video: '/assets/practice/pitch-1.mp4', duration: '0:32',
+      url: 'https://t.me/montedog/12',
+      title: { ru: 'Старт по сигналу', sr: 'Start na znak', en: 'Starting on cue' },
+    },
     {
       id: 'DeoR5bniHsL',
       type: 'p',
@@ -61,44 +68,17 @@ export const SITE_CONFIG = {
       },
     },
     {
-      id: 'Cxt-ZP0qEN6',
-      type: 'p',
       category: 'method',
-      image: '/assets/real/leonid-tug-doberman.jpg',
-      date: { ru: 'Закреплено · 181 лайк', sr: 'Zakačeno · 181 lajk', en: 'Pinned · 181 likes' },
-      url: 'https://www.instagram.com/vakalovleonid/p/Cxt-ZP0qEN6/',
-      tag: { ru: 'Инструктор · О профессии', sr: 'Instruktor · O profesiji', en: 'Instructor · On the Craft' },
-      subject: { ru: 'О профессии и драйве', sr: 'O profesiji i motivaciji', en: 'Craft & Drive' },
-      title: {
-        ru: '«Это странное слово КИНОЛОГ»: инструктор по дрессировке и спорту',
-        sr: '„Ta čudna reč KINOLOG“: instruktor za dresuru i sport',
-        en: '“That Strange Word Cynologist”: dog training & sport instructor',
-      },
-      excerpt: {
-        ru: 'Почему практическая дрессировка и спорт с собаками — это живое ремесло, опирающееся на понимание поведения, мотивации и породных особенностей.',
-        sr: 'Zašto su praktična dresura i sport sa psima živi zanat zasnovan na razumevanju ponašanja, motivacije i osobina rase.',
-        en: 'Why practical dog training and sport is a real craft built on understanding behavior, motivation, and breed traits.',
-      },
+      image: '/assets/practice/tai.avif',
+      id: 'DeOi3L9iC34', type: 'reel',
+      url: 'https://www.instagram.com/vakalovleonid/reel/DeOi3L9iC34/',
+      title: { ru: 'Знакомьтесь, овчарка Тай', sr: 'Upoznajte ovčara Taja', en: 'Meet Tai, the shepherd' },
     },
     {
-      id: 'Cx8dYmdK2x2',
-      type: 'p',
       category: 'method',
-      image: '/assets/real/fast-track-drug.jpg',
-      date: { ru: 'Закреплено · Журнал «ДРУГ»', sr: 'Zakačeno · Časopis DRUG', en: 'Pinned · DRUG Magazine' },
-      url: 'https://www.instagram.com/vakalovleonid/p/Cx8dYmdK2x2/',
-      tag: { ru: 'Авторский спорт', sr: 'Autorski sport', en: 'Sport Founder' },
-      subject: { ru: 'Дисциплина «Фаст-трек»', sr: 'Disciplina Fast-Track', en: 'Fast-Track Discipline' },
-      title: {
-        ru: '«Фаст — значит быстрый»: как создавалась дисциплина Фаст-трек',
-        sr: '„Fast znači brz“: kako je nastala disciplina Fast-Track',
-        en: '“Fast Means Quick”: creating the Fast-Track discipline',
-      },
-      excerpt: {
-        ru: 'Доступная спортивная альтернатива профессиональному аджилити, объединившая полосу препятствий, зону выдержки и прикладное послушание.',
-        sr: 'Pristupačna sportska alternativa profesionalnom agilitiju koja spaja prepreke, zonu poslušnosti i praktičnu kontrolu.',
-        en: 'An accessible sport alternative to classic agility combining obstacles, stay-control zones, and practical obedience.',
-      },
+      image: '/assets/practice/team.avif',
+      url: 'https://www.instagram.com/vakalovleonid/p/Cx5xg1QqgOx/',
+      title: { ru: 'Мой путь в кинологию', sr: 'Moj put u kinologiju', en: 'My path to dog training' },
     },
     {
       id: 'Df4KRrLiDN1',
@@ -121,10 +101,82 @@ export const SITE_CONFIG = {
       },
     },
     {
+      category: 'sport',
+      image: '/assets/practice/pitch-2.avif',
+      video: '/assets/practice/pitch-2.mp4', duration: '0:40',
+      url: 'https://t.me/montedog/12',
+      title: { ru: 'Работа на дистанции', sr: 'Rad na daljinu', en: 'Working at a distance' },
+    },
+    {
+      category: 'sport',
+      image: '/assets/practice/group-8.avif',
+      url: 'https://t.me/montedog/8',
+      title: { ru: 'Группа в парке', sr: 'Grupa u parku', en: 'Training group in the park' },
+    },
+    {
+      id: 'DgZ1l-Rift7',
+      type: 'reel',
+      category: 'sport',
+      image: '/assets/practice/lyutsik.avif',
+      date: { ru: 'Reel · Дек 2026', sr: 'Reel · Dec 2026', en: 'Reel · Dec 2026' },
+      url: 'https://www.instagram.com/vakalovleonid/reel/DgZ1l-Rift7/',
+      tag: { ru: 'BH & Мини-аджилити', sr: 'BH & Mini-agiliti', en: 'BH & Mini-Agility' },
+      subject: { ru: 'Чихуахуа Люцик · 5 лет', sr: 'Čivava Ljucik · 5 god.', en: 'Chihuahua Lyutsik · 5 yrs' },
+      title: {
+        ru: 'Чихуахуа Люцик (5 лет): старт в BH и мини-аджилити',
+        sr: 'Čivava Ljucik (5 god.): početak BH i mini-agilitija',
+        en: '5-year-old Chihuahua Lyutsik starting BH & mini-agility',
+      },
+      excerpt: {
+        ru: '«В минусах — возраст и отсутствие игровой мотивации. В плюсах — желание работать и пищевая мотивация. Посмотрим, что получится».',
+        sr: '„U minusu su godine i nedostatak igračke motivacije. U plusu — želja za radom i motivacija hranom. Videćemo rezultat.“',
+        en: '“Challenges: age and low toy drive. Strengths: eagerness to work and solid food motivation. Size never blocks real sport.”',
+      },
+    },
+    {
+      category: 'sport',
+      image: '/assets/practice/group-9.avif',
+      url: 'https://t.me/montedog/9',
+      title: { ru: 'Занятие в Подгорице', sr: 'Trening u Podgorici', en: 'A session in Podgorica' },
+    },
+    {
+      id: 'Cxt-ZP0qEN6',
+      type: 'p',
+      category: 'method',
+      image: '/assets/real/leonid-tug-doberman.jpg',
+      date: { ru: 'Закреплено · 181 лайк', sr: 'Zakačeno · 181 lajk', en: 'Pinned · 181 likes' },
+      url: 'https://www.instagram.com/vakalovleonid/p/Cxt-ZP0qEN6/',
+      tag: { ru: 'Инструктор · О профессии', sr: 'Instruktor · O profesiji', en: 'Instructor · On the Craft' },
+      subject: { ru: 'О профессии и драйве', sr: 'O profesiji i motivaciji', en: 'Craft & Drive' },
+      title: {
+        ru: '«Это странное слово КИНОЛОГ»: инструктор по дрессировке и спорту',
+        sr: '„Ta čudna reč KINOLOG“: instruktor za dresuru i sport',
+        en: '“That Strange Word Cynologist”: dog training & sport instructor',
+      },
+      excerpt: {
+        ru: 'Почему практическая дрессировка и спорт с собаками — это живое ремесло, опирающееся на понимание поведения, мотивации и породных особенностей.',
+        sr: 'Zašto su praktična dresura i sport sa psima živi zanat zasnovan na razumevanju ponašanja, motivacije i osobina rase.',
+        en: 'Why practical dog training and sport is a real craft built on understanding behavior, motivation, and breed traits.',
+      },
+    },
+    {
+      category: 'method',
+      image: '/assets/practice/plyusha.avif',
+      id: 'DefDDZACRwX', type: 'reel',
+      url: 'https://www.instagram.com/vakalovleonid/reel/DefDDZACRwX/',
+      title: { ru: 'Плюша и автомобиль', sr: 'Pljuša i automobil', en: 'Plyusha and the car' },
+    },
+    {
+      category: 'method',
+      image: '/assets/practice/coast.avif',
+      url: 'https://www.instagram.com/vakalovleonid/p/DeeI83siXUH/',
+      title: { ru: 'Как я выбираю задачи', sr: 'Kako biram zadatke', en: 'Choosing a training goal' },
+    },
+    {
       id: 'DeOn8Ujiwsz',
       type: 'reel',
       category: 'sport',
-      image: '/assets/real/leonid-doberman.jpg',
+      image: '/assets/practice/tai-training.avif',
       date: { ru: 'Reel · Окт 2026', sr: 'Reel · Okt 2026', en: 'Reel · Oct 2026' },
       url: 'https://www.instagram.com/vakalovleonid/reel/DeOn8Ujiwsz/',
       tag: { ru: 'Комплексная работа · ВНД', sr: 'Kompleksan rad · VND', en: 'Focus & Drive · VND' },
@@ -141,23 +193,36 @@ export const SITE_CONFIG = {
       },
     },
     {
-      id: 'DgZ1l-Rift7',
-      type: 'reel',
+      category: 'method',
+      image: '/assets/practice/archive.avif',
+      url: 'https://www.instagram.com/vakalovleonid/p/Cx5xg1QqgOx/',
+      title: { ru: 'Из архива инструктора', sr: 'Iz arhive instruktora', en: 'From the trainer’s archive' },
+    },
+    {
       category: 'sport',
-      image: '',
-      date: { ru: 'Reel · Дек 2026', sr: 'Reel · Dec 2026', en: 'Reel · Dec 2026' },
-      url: 'https://www.instagram.com/vakalovleonid/reel/DgZ1l-Rift7/',
-      tag: { ru: 'BH & Мини-аджилити', sr: 'BH & Mini-agiliti', en: 'BH & Mini-Agility' },
-      subject: { ru: 'Чихуахуа Люцик · 5 лет', sr: 'Čivava Ljucik · 5 god.', en: 'Chihuahua Lyutsik · 5 yrs' },
+      image: '/assets/practice/pitch-3.avif',
+      video: '/assets/practice/pitch-3.mp4', duration: '0:23',
+      url: 'https://t.me/montedog/12',
+      title: { ru: 'Пробежка между конусами', sr: 'Trčanje između čunjeva', en: 'Running between cones' },
+    },
+    {
+      id: 'Cx8dYmdK2x2',
+      type: 'p',
+      category: 'method',
+      image: '/assets/real/fast-track-drug.jpg',
+      date: { ru: 'Закреплено · Журнал «ДРУГ»', sr: 'Zakačeno · Časopis DRUG', en: 'Pinned · DRUG Magazine' },
+      url: 'https://www.instagram.com/vakalovleonid/p/Cx8dYmdK2x2/',
+      tag: { ru: 'Авторский спорт', sr: 'Autorski sport', en: 'Sport Founder' },
+      subject: { ru: 'Дисциплина «Фаст-трек»', sr: 'Disciplina Fast-Track', en: 'Fast-Track Discipline' },
       title: {
-        ru: 'Чихуахуа Люцик (5 лет): старт в BH и мини-аджилити',
-        sr: 'Čivava Ljucik (5 god.): početak BH i mini-agilitija',
-        en: '5-year-old Chihuahua Lyutsik starting BH & mini-agility',
+        ru: '«Фаст — значит быстрый»: как создавалась дисциплина Фаст-трек',
+        sr: '„Fast znači brz“: kako je nastala disciplina Fast-Track',
+        en: '“Fast Means Quick”: creating the Fast-Track discipline',
       },
       excerpt: {
-        ru: '«В минусах — возраст и отсутствие игровой мотивации. В плюсах — желание работать и пищевая мотивация. Посмотрим, что получится».',
-        sr: '„U minusu su godine i nedostatak igračke motivacije. U plusu — želja za radom i motivacija hranom. Videćemo rezultat.“',
-        en: '“Challenges: age and low toy drive. Strengths: eagerness to work and solid food motivation. Size never blocks real sport.”',
+        ru: 'Доступная спортивная альтернатива профессиональному аджилити, объединившая полосу препятствий, зону выдержки и прикладное послушание.',
+        sr: 'Pristupačna sportska alternativa profesionalnom agilitiju koja spaja prepreke, zonu poslušnosti i praktičnu kontrolu.',
+        en: 'An accessible sport alternative to classic agility combining obstacles, stay-control zones, and practical obedience.',
       },
     },
   ],
@@ -176,20 +241,30 @@ export function getActiveMessengers(lang = 'ru') {
   return byLang[lang] || byLang.ru;
 }
 
-export function formatMoney(rsdAmount, currency = 'RSD') {
-  if (currency === 'EUR') {
-    const eur = Math.round(rsdAmount / SITE_CONFIG.rsdPerEur);
-    return `~${eur.toLocaleString('ru-RU')} €`;
-  }
-  return `${rsdAmount.toLocaleString('ru-RU')} RSD`;
+const NUMBER_LOCALES = {
+  ru: 'ru-RU',
+  sr: 'sr-Latn-RS',
+  en: 'en-US',
+};
+
+function formatNumber(amount, lang = 'ru') {
+  return amount.toLocaleString(NUMBER_LOCALES[lang] || NUMBER_LOCALES.ru);
 }
 
-export function formatSecondaryMoney(rsdAmount, currency = 'RSD') {
+export function formatMoney(rsdAmount, currency = 'RSD', lang = 'ru') {
   if (currency === 'EUR') {
-    return `${rsdAmount.toLocaleString('ru-RU')} RSD`;
+    const eur = Math.round(rsdAmount / SITE_CONFIG.rsdPerEur);
+    return `~${formatNumber(eur, lang)} €`;
+  }
+  return `${formatNumber(rsdAmount, lang)} RSD`;
+}
+
+export function formatSecondaryMoney(rsdAmount, currency = 'RSD', lang = 'ru') {
+  if (currency === 'EUR') {
+    return `${formatNumber(rsdAmount, lang)} RSD`;
   }
   const eur = Math.round(rsdAmount / SITE_CONFIG.rsdPerEur);
-  return `≈ ${eur.toLocaleString('ru-RU')} €`;
+  return `≈ ${formatNumber(eur, lang)} €`;
 }
 
 export function buildMessengerLink(channel, text) {

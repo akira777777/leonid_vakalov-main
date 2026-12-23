@@ -45,9 +45,42 @@ const MESSENGER_SHORT = {
   viber: 'Viber',
 };
 
+document.documentElement.classList.add('js');
+
+function safeStorageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage may be unavailable in strict private mode or embedded webviews.
+  }
+}
+
+function externalLinkAttrs(channel) {
+  return channel === 'viber' ? '' : ' target="_blank" rel="noopener noreferrer"';
+}
+
+function applyMessengerLink(el, channel, text) {
+  el.href = buildMessengerLink(channel, text);
+  if (channel === 'viber') {
+    el.removeAttribute('target');
+    el.removeAttribute('rel');
+  } else {
+    el.setAttribute('target', '_blank');
+    el.setAttribute('rel', 'noopener noreferrer');
+  }
+}
+
 const state = {
   lang: detectInitialLang(),
-  currency: localStorage.getItem('terrak9_currency') || 'RSD',
+  currency: safeStorageGet('terrak9_currency') || 'RSD',
   clubDiscount: false,
   activeService: 'mobile',
   activeInstaFilter: 'all',
@@ -73,8 +106,6 @@ function detectInitialLang() {
   const params = new URLSearchParams(window.location.search);
   const urlLang = params.get('lang');
   if (Object.hasOwn(TRANSLATIONS, urlLang)) return urlLang;
-  const saved = localStorage.getItem('terrak9_lang');
-  if (Object.hasOwn(TRANSLATIONS, saved)) return saved;
   return 'ru';
 }
 
@@ -145,7 +176,7 @@ function resolvePath(obj, path) {
 function renderCurrency() {
   document.querySelectorAll('[data-price]').forEach((el) => {
     const price = SITE_CONFIG.prices[el.dataset.price];
-    if (price !== undefined) el.textContent = formatMoney(price, state.currency);
+    if (price !== undefined) el.textContent = formatMoney(price, state.currency, state.lang);
   });
   document.querySelectorAll('[data-currency]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.currency === state.currency);
@@ -175,7 +206,7 @@ function renderStaticI18n() {
   const primaryChannel = getActiveMessengers(state.lang)[0];
   const heroDirectBtn = document.getElementById('heroDirectMessengerBtn');
   if (heroDirectBtn) {
-    heroDirectBtn.href = buildMessengerLink(primaryChannel, t.quiz.msgHeader);
+    applyMessengerLink(heroDirectBtn, primaryChannel, t.quiz.msgHeader);
   }
 
   const aboutInsta = document.getElementById('aboutInstaBtn');
@@ -384,75 +415,127 @@ function renderServicePrice() {
   const keys = { single: 'singleSession', base: 'basePack5', groupSingle: 'groupSingle', hotelDay: 'hotelDay' };
   document.getElementById('servicePriceNote').textContent = priceNote.replace(
     /\{(single|base|groupSingle|hotelDay)\}/g,
-    (_, key) => formatMoney(SITE_CONFIG.prices[keys[key]], state.currency)
+    (_, key) => formatMoney(SITE_CONFIG.prices[keys[key]], state.currency, state.lang)
   );
 }
 
-function renderInstagram() {
-  const t = getT();
-  const filtersEl = document.getElementById('instaFilters');
-  const gridEl = document.getElementById('instaGrid');
-  if (!filtersEl || !gridEl) return;
+function renderGallery() {
+  const t = getT().instagram;
+  const posts = SITE_CONFIG.gallery;
+  const grid = document.getElementById('instaGrid');
+  const filters = document.getElementById('instaFilters');
+  const viewer = document.getElementById('mediaViewer');
+  const stage = document.getElementById('viewerStage');
+  const title = document.getElementById('viewerTitle');
+  const link = document.getElementById('viewerLink');
+  const close = document.getElementById('viewerClose');
+  const prev = document.getElementById('viewerPrev');
+  const next = document.getElementById('viewerNext');
+  const watch = document.getElementById('watchSession');
+  const kind = post => post.video || post.type === 'reel' ? 'video' : 'photo';
+  const matches = (post, key) => key === 'all' || post.category === key || kind(post) === key;
+  const platform = post => post.url.startsWith('https://t.me/') ? 'Telegram' : 'Instagram';
+  let selection;
+  let index;
 
-  filtersEl.innerHTML = t.instagram.filters
-    .map(
-      (f) => `
-      <button type="button" role="tab" aria-selected="${f.id === state.activeInstaFilter}" class="service-tab ${f.id === state.activeInstaFilter ? 'is-active' : ''}" data-insta-filter="${f.id}">
-        ${f.label}
-      </button>
-    `
-    )
-    .join('');
+  filters.setAttribute('aria-label', t.title);
+  filters.innerHTML = t.filters.map(({ id, label }) => `
+    <button class="service-tab" type="button" data-insta-filter="${id}">
+      ${label} <small>${posts.filter(post => matches(post, id)).length}</small>
+    </button>`).join('');
+  grid.innerHTML = posts.map((post, i) => {
+    const srcset = avifSrcset(post.image);
+    const video = kind(post) === 'video';
+    return `<button type="button" class="insta-card" data-index="${i}" aria-haspopup="dialog">
+      <picture>
+        ${srcset ? `<source type="image/avif" srcset="${srcset}" sizes="(max-width: 760px) 50vw, 320px">` : ''}
+        <img src="${post.image}" alt="" loading="lazy" decoding="async">
+      </picture>
+      <span class="media-type">${platform(post)}${video ? ' · ' + (post.duration || 'Reel') : ''}</span>
+      ${video ? '<span aria-hidden="true" class="play-icon"></span>' : ''}
+      <span class="media-title">${escapeHtml((post.subject || post.title)[state.lang])}</span>
+    </button>`;
+  }).join('');
 
-  filtersEl.querySelectorAll('[data-insta-filter]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (state.activeInstaFilter === btn.dataset.instaFilter) return;
-      state.activeInstaFilter = btn.dataset.instaFilter;
-      updateTabs(filtersEl, btn);
-      filterPosts();
-    });
-  });
-
-  gridEl.innerHTML = SITE_CONFIG.instagramPosts
-    .map(
-      (post) => `
-      <a class="insta-card ${post.type === 'reel' ? 'is-reel' : ''}" href="${post.url}" target="_blank" rel="noopener noreferrer">
-        ${
-          post.image
-            ? `<div class="insta-card-media">
-                <picture>
-                  ${PHOTO_WIDTHS[post.image] ? `<source type="image/avif" srcset="${avifSrcset(post.image)}" sizes="auto, (max-width: 900px) 100vw, (max-width: 1120px) 50vw, 400px" />` : ''}
-                  <img src="${post.image}" alt="${escapeHtml(post.title[state.lang] || post.title.ru)}" loading="lazy" decoding="async" />
-                </picture>
-                <span class="insta-date-pill insta-date-overlay">${post.type === 'reel' ? '▶ ' : ''}${post.date[state.lang] || post.date.ru}</span>
-              </div>`
-            : `<div class="insta-card-top">
-                <span class="insta-tag">${post.tag[state.lang] || post.tag.ru}</span>
-                <span class="insta-date-pill">${post.type === 'reel' ? '▶ ' : ''}${post.date[state.lang] || post.date.ru}</span>
-              </div>`
-        }
-        <div class="insta-card-body">
-          ${post.image ? `<span class="insta-tag">${post.tag[state.lang] || post.tag.ru}</span>` : ''}
-          <span class="insta-subject">${post.subject[state.lang] || post.subject.ru}</span>
-          <h3 class="insta-card-title">${post.title[state.lang] || post.title.ru}</h3>
-          <p class="insta-excerpt">${post.excerpt[state.lang] || post.excerpt.ru}</p>
-        </div>
-        <div class="insta-card-foot">
-          <span class="insta-handle-chip">${SITE_CONFIG.instagramHandle}</span>
-          <span class="insta-open-link">${t.instagram.openPost}</span>
-        </div>
-      </a>
-    `
-    )
-    .join('');
-  filterPosts();
-
-  function filterPosts() {
-    const filter = state.activeInstaFilter;
-    SITE_CONFIG.instagramPosts.forEach((post, index) => {
-      gridEl.children[index].hidden = filter !== 'all' && post.category !== filter;
-    });
+  function filter(key) {
+    state.activeInstaFilter = key;
+    for (const btn of filters.children) {
+      const active = btn.dataset.instaFilter === key;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    selection = posts.filter(post => matches(post, key));
+    posts.forEach((post, i) => { grid.children[i].hidden = !selection.includes(post); });
   }
+  filters.onclick = event => {
+    const btn = event.target.closest('button');
+    if (btn) filter(btn.dataset.instaFilter);
+  };
+  filter(state.activeInstaFilter);
+
+  function show(position) {
+    index = (position + selection.length) % selection.length;
+    const post = selection[index];
+    const label = post.title[state.lang];
+    document.getElementById('viewerPosition').textContent = (index + 1) + ' / ' + selection.length;
+    title.textContent = label;
+    link.href = post.url;
+    link.textContent = platform(post) + ' ↗';
+    stage.replaceChildren();
+    if (post.video) {
+      const video = document.createElement('video');
+      video.controls = video.playsInline = true;
+      video.setAttribute('aria-label', label);
+      video.poster = post.image;
+      video.src = post.video;
+      stage.append(video);
+      video.play().catch(() => { /* Native controls remain available. */ });
+    } else if (post.type === 'reel') {
+      const frame = document.createElement('iframe');
+      frame.title = label;
+      frame.allow = 'fullscreen';
+      frame.src = 'https://www.instagram.com/reel/' + post.id + '/embed/';
+      stage.append(frame);
+    } else {
+      const picture = document.createElement('picture');
+      if (/\.jpg$/i.test(post.image)) {
+        const source = document.createElement('source');
+        source.type = 'image/avif';
+        source.srcset = post.image.replace(/\.jpg$/i, '.avif');
+        picture.append(source);
+      }
+      const image = new Image();
+      image.alt = label;
+      image.src = post.image;
+      picture.append(image);
+      stage.append(picture);
+    }
+    if (!viewer.open) viewer.showModal();
+  }
+  grid.onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    filter(state.activeInstaFilter);
+    show(selection.indexOf(posts[button.dataset.index]));
+  };
+  watch.hidden = !posts.some(post => post.video);
+  watch.onclick = () => {
+    selection = posts.filter(post => post.video);
+    show(0);
+  };
+  close.setAttribute('aria-label', t.close);
+  prev.setAttribute('aria-label', t.prev);
+  next.setAttribute('aria-label', t.next);
+  close.onclick = () => viewer.close();
+  viewer.onclick = event => { if (event.target === viewer) viewer.close(); };
+  viewer.onclose = () => stage.replaceChildren();
+  prev.onclick = () => show(index - 1);
+  next.onclick = () => show(index + 1);
+  viewer.onkeydown = event => {
+    if (event.target.tagName === 'VIDEO') return;
+    if (event.key === 'ArrowLeft') prev.click();
+    if (event.key === 'ArrowRight') next.click();
+  };
 }
 
 function renderHotelDeep() {
@@ -524,15 +607,15 @@ function renderPricing() {
       const baseRsd = SITE_CONFIG.prices[card.priceKey];
       const isHotelDiscounted = state.clubDiscount && card.id === 'hotel';
       const finalRsd = isHotelDiscounted ? Math.round(baseRsd * 0.9) : baseRsd;
-      const mainMoney = formatMoney(finalRsd, state.currency);
+      const mainMoney = formatMoney(finalRsd, state.currency, state.lang);
       const oldMoney = isHotelDiscounted
-        ? `<span class="price-old">${formatMoney(baseRsd, state.currency)}</span>`
+        ? `<span class="price-old">${formatMoney(baseRsd, state.currency, state.lang)}</span>`
         : '';
-      const secMoney = formatSecondaryMoney(finalRsd, state.currency);
+      const secMoney = formatSecondaryMoney(finalRsd, state.currency, state.lang);
       const extraHtml = isHotelDiscounted
         ? `<div class="price-extra">${state.lang === 'sr' ? '2. boravak −5% (1.900 RSD) · 3.+ −10% max' : state.lang === 'en' ? '2nd stay −5% (1,900 RSD) · 3rd+ −10% max' : '2-й визит −5% (1 900 RSD) · 3-й+ −10% макс.'}</div>`
         : card.extraNoteKey
-          ? `<div class="price-extra">${card.extraNotePrefix} ${formatMoney(SITE_CONFIG.prices[card.extraNoteKey], state.currency)}${card.extraNoteSuffix || ''}</div>`
+          ? `<div class="price-extra">${card.extraNotePrefix} ${formatMoney(SITE_CONFIG.prices[card.extraNoteKey], state.currency, state.lang)}${card.extraNoteSuffix || ''}</div>`
           : '';
 
       return `
@@ -754,7 +837,7 @@ function renderQuiz() {
   } else if (stepIdx === 2) {
     body.innerHTML = `
       <h3 class="quiz-question">${step.question}</h3>
-      <input type="text" class="quiz-input" id="quizDogInput" maxlength="200" placeholder="${step.breedPlaceholder}" value="${escapeHtml(state.quizData.dog)}" />
+      <input type="text" class="quiz-input" id="quizDogInput" maxlength="200" aria-label="${escapeHtml(step.breedPlaceholder)}" placeholder="${step.breedPlaceholder}" value="${escapeHtml(state.quizData.dog)}" />
       <div class="task-chips-label">${step.tasksLabel}</div>
       <div class="task-chips">
         ${step.tasks
@@ -800,7 +883,7 @@ function renderQuiz() {
     body.innerHTML = `
       <h3 class="quiz-question">${step.question}</h3>
       <input type="text" class="quiz-input" id="quizNameInput" maxlength="100" autocomplete="name" aria-label="${step.namePlaceholder}" placeholder="${step.namePlaceholder}" value="${escapeHtml(state.quizData.name)}" />
-      <textarea class="quiz-textarea" id="quizNoteInput" maxlength="1000" rows="2" placeholder="${step.notePlaceholder}">${escapeHtml(state.quizData.note)}</textarea>
+      <textarea class="quiz-textarea" id="quizNoteInput" maxlength="1000" rows="2" aria-label="${escapeHtml(step.notePlaceholder)}" placeholder="${step.notePlaceholder}">${escapeHtml(state.quizData.note)}</textarea>
       <div class="task-chips-label">${step.previewTitle}</div>
       <div class="msg-preview" id="quizMsgPreview">${escapeHtml(msgText)}</div>
       <form class="quiz-submit" id="quizSubmit">
@@ -815,7 +898,7 @@ function renderQuiz() {
         ${channels
           .map(
             (ch) => `
-            <a class="msg-btn msg-btn-${ch}" data-msg-channel="${ch}" href="${buildMessengerLink(ch, msgText)}" target="_blank" rel="noopener noreferrer">
+            <a class="msg-btn msg-btn-${ch}" data-msg-channel="${ch}" href="${buildMessengerLink(ch, msgText)}"${externalLinkAttrs(ch)}>
               ${MESSENGER_LABELS[ch]}
             </a>
           `
@@ -928,7 +1011,7 @@ function renderMessengerBars() {
       ${channels
         .map(
           (ch) => `
-          <a class="floating-chip msg-btn-${ch}" href="${buildMessengerLink(ch, defaultMsg)}" target="_blank" rel="noopener noreferrer">
+          <a class="floating-chip msg-btn-${ch}" href="${buildMessengerLink(ch, defaultMsg)}"${externalLinkAttrs(ch)}>
             ${MESSENGER_SHORT[ch]}
           </a>
         `
@@ -942,7 +1025,7 @@ function renderMessengerBars() {
     footerMessengers.innerHTML = channels
       .map(
         (ch) => `
-        <a href="${buildMessengerLink(ch, defaultMsg)}" target="_blank" rel="noopener noreferrer">${MESSENGER_SHORT[ch]}</a>
+        <a href="${buildMessengerLink(ch, defaultMsg)}"${externalLinkAttrs(ch)}>${MESSENGER_SHORT[ch]}</a>
       `
       )
       .join('');
@@ -964,7 +1047,7 @@ function renderAll() {
   renderStats();
   renderAbout();
   renderServices();
-  renderInstagram();
+  renderGallery();
   renderHotelDeep();
   renderMethod();
   renderPricing();
@@ -980,7 +1063,7 @@ function bindGlobalControls() {
       const lang = btn.dataset.lang;
       if (!Object.hasOwn(TRANSLATIONS, lang) || lang === state.lang) return;
       state.lang = lang;
-      localStorage.setItem('terrak9_lang', lang);
+      safeStorageSet('terrak9_lang', lang);
       const targetPath = lang === 'ru' ? '/' : `/${lang}/`;
       if (window.location.pathname !== targetPath && window.history?.replaceState) {
         window.history.replaceState(null, '', targetPath + window.location.hash);
@@ -1007,7 +1090,7 @@ function bindGlobalControls() {
     btn.addEventListener('click', () => {
       if (state.currency === btn.dataset.currency) return;
       state.currency = btn.dataset.currency;
-      localStorage.setItem('terrak9_currency', state.currency);
+      safeStorageSet('terrak9_currency', state.currency);
       renderCurrency();
       renderServicePrice();
       renderPricing();

@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /admin/
+Disallow: /api/
 
-Sitemap: https://leonid-vakalov.vercel.app/sitemap.xml
+Sitemap: https://leonidvakalov.cloud/sitemap.xml
