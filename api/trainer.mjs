@@ -41,6 +41,10 @@ async function supabase(path, { method = 'POST', token, data, privileged = false
     if ([401, 403].includes(response.status)) throw new Failure(401);
     if (response.status === 409) throw new Failure(409);
     if (response.status === 422) throw new Failure(422);
+    if (path === '/rest/v1/rpc/link_booking') {
+      const error = await response.json().catch(() => null);
+      if (error?.code === 'P0002') throw new Failure(404);
+    }
     throw new Failure(503);
   }
   const text = await response.text();

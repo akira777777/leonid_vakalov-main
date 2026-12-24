@@ -58,6 +58,9 @@ body {
 
 html:not(.js) .requires-js { display: none; }
 
+/* The contact fallback is parsed as HTML only when scripting is disabled. */
+html:not(.js) #booking:not(:has(.fallback-actions)) { display: none; }
+
 .skip-link {
   position: fixed;
   top: 8px;

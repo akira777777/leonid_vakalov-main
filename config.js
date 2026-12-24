@@ -7,7 +7,7 @@
 export const SITE_CONFIG = {
   brandName: 'LEONID VAKALOV',
   brandShort: 'LV · K9',
-  siteUrl: 'https://leonidvakalov.cloud',
+  siteUrl: 'https://leonidvakalov.site',
 
   // Аналитика (вставьте ID, чтобы автоматически включить трекинг Lead / Contact для Meta Ads и GA4)
   analytics: {

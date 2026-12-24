@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin/
 Disallow: /api/
 
-Sitemap: https://leonidvakalov.cloud/sitemap.xml
+Sitemap: https://leonidvakalov.site/sitemap.xml

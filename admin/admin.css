@@ -250,6 +250,23 @@ aside nav button:hover {
   min-width: 0;
 }
 #list { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 0; }
+#pagination {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+#pagination button { min-width: 44px; min-height: 44px; padding: 8px; }
+#pagination button:disabled { opacity: 0.4; cursor: default; }
+#nextPage svg { transform: rotate(180deg); }
+#pageRange { color: var(--muted); font-size: .85rem; }
 #detail { padding: 22px; display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; }
 #detail > * { flex-shrink: 0; min-width: 0; }
 #detail h2 { margin: 0; font: 600 clamp(1.7rem, 3vw, 2.2rem)/1.15 var(--font-display); color: var(--ink); overflow-wrap: anywhere; }
@@ -351,6 +368,7 @@ dialog#editor::backdrop { background: rgba(23, 37, 29, 0.55); }
   .account { margin-top: 0; padding-top: 0; border-top: 0; margin-left: auto; }
   .panels { display: block; flex: 0 0 auto; }
   #list, #detail { overflow: visible; }
+  #pagination { position: static; }
   #workspace:not(.viewing) #detail, #workspace.viewing #list { display: none; }
   #workspace.viewing .tools { display: none; }
   .back { display: inline-flex; }

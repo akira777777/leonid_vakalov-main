@@ -381,26 +381,18 @@ function renderServicePrice() {
   );
 }
 
+const galleryPosts = SITE_CONFIG.gallery;
+const watchablePosts = galleryPosts.filter(post => post.video);
+const galleryKind = post => post.video || post.type === 'reel' ? 'video' : 'photo';
+const galleryPlatform = post => post.url.startsWith('https://t.me/') ? 'Telegram' : 'Instagram';
+
 function renderGallery() {
   const t = getT().instagram;
-  const posts = SITE_CONFIG.gallery;
+  const posts = galleryPosts;
   const grid = document.getElementById('instaGrid');
   const filters = document.getElementById('instaFilters');
-  const viewer = document.getElementById('mediaViewer');
-  const stage = document.getElementById('viewerStage');
-  const title = document.getElementById('viewerTitle');
-  const link = document.getElementById('viewerLink');
-  const close = document.getElementById('viewerClose');
-  const prev = document.getElementById('viewerPrev');
-  const next = document.getElementById('viewerNext');
-  const watch = document.getElementById('watchSession');
-  const watchable = posts.filter(post => post.video);
-  const kind = post => post.video || post.type === 'reel' ? 'video' : 'photo';
-  const matches = (post, key) => key === 'all' || post.category === key || kind(post) === key;
-  const platform = post => post.url.startsWith('https://t.me/') ? 'Telegram' : 'Instagram';
+  const matches = (post, key) => key === 'all' || post.category === key || galleryKind(post) === key;
   let selection;
-  let index;
-  let opener;
 
   filters.setAttribute('aria-label', t.title);
   filters.innerHTML = t.filters.map(({ id, label }) => `
@@ -409,14 +401,14 @@ function renderGallery() {
     </button>`).join('');
   grid.innerHTML = posts.map((post, i) => {
     const srcset = avifSrcset(post.image);
-    const video = kind(post) === 'video';
+    const video = galleryKind(post) === 'video';
     return `<button type="button" class="insta-card" data-index="${i}" aria-haspopup="dialog">
       <span class="insta-card-media">
         <picture>
           ${srcset ? `<source type="image/avif" srcset="${srcset}" sizes="auto, (max-width: 479px) 100vw, (max-width: 900px) 50vw, 390px">` : ''}
           <img src="${post.image}" alt="" loading="lazy" decoding="async">
         </picture>
-        <span class="media-type">${platform(post)}${video ? ' · ' + (post.duration || t.video) : ''}</span>
+        <span class="media-type">${galleryPlatform(post)}${video ? ' · ' + (post.duration || t.video) : ''}</span>
         ${video ? '<span aria-hidden="true" class="play-icon"></span>' : ''}
       </span>
       <span class="media-title">${escapeHtml((post.subject || post.title)[state.lang])}</span>
@@ -438,6 +430,25 @@ function renderGallery() {
     if (btn) filter(btn.dataset.instaFilter);
   };
   filter(state.activeInstaFilter);
+  grid.onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    openGalleryViewer(selection, selection.indexOf(posts[button.dataset.index]), button);
+  };
+}
+
+function bindGalleryViewer() {
+  const viewer = document.getElementById('mediaViewer');
+  const stage = document.getElementById('viewerStage');
+  const title = document.getElementById('viewerTitle');
+  const link = document.getElementById('viewerLink');
+  const close = document.getElementById('viewerClose');
+  const prev = document.getElementById('viewerPrev');
+  const next = document.getElementById('viewerNext');
+  const watch = document.getElementById('watchSession');
+  let selection;
+  let index;
+  let opener;
 
   function clearStage() {
     const video = stage.querySelector('video');
@@ -474,22 +485,27 @@ function renderGallery() {
 
   function show(position, trigger) {
     if (!selection.length) return;
+    const t = getT().instagram;
     index = (position + selection.length) % selection.length;
     const post = selection[index];
     const label = post.title[state.lang];
     document.getElementById('viewerPosition').textContent = (index + 1) + ' / ' + selection.length;
     title.textContent = label;
     link.href = post.url;
-    link.textContent = t.openSource.replace('{platform}', platform(post)) + ' ↗';
+    link.textContent = t.openSource.replace('{platform}', galleryPlatform(post)) + ' ↗';
     clearStage();
     if (!viewer.open) {
       opener = trigger;
+      close.setAttribute('aria-label', t.close);
+      prev.setAttribute('aria-label', t.prev);
+      next.setAttribute('aria-label', t.next);
       viewer.showModal();
       close.focus();
     }
     if (post.video) {
       const video = document.createElement('video');
       video.controls = video.playsInline = true;
+      video.preload = 'none';
       video.setAttribute('aria-label', label);
       video.poster = post.image;
       video.addEventListener('error', () => {
@@ -508,24 +524,16 @@ function renderGallery() {
       stage.append(poster(post, label));
     }
   }
-  grid.onclick = event => {
-    const button = event.target.closest('button');
-    if (!button) return;
-    filter(state.activeInstaFilter);
-    show(selection.indexOf(posts[button.dataset.index]), button);
-  };
-  watch.hidden = !watchable.length;
+  function open(posts, position, trigger) {
+    selection = posts;
+    show(position, trigger);
+  }
+  watch.hidden = !watchablePosts.length;
   watch.setAttribute('aria-haspopup', 'dialog');
   const duration = watch.querySelector('small');
-  duration.textContent = watchable[0]?.duration || '';
+  duration.textContent = watchablePosts[0]?.duration || '';
   duration.hidden = !duration.textContent;
-  watch.onclick = () => {
-    selection = watchable;
-    show(0, watch);
-  };
-  close.setAttribute('aria-label', t.close);
-  prev.setAttribute('aria-label', t.prev);
-  next.setAttribute('aria-label', t.next);
+  watch.onclick = () => open(watchablePosts, 0, watch);
   close.onclick = () => viewer.close();
   viewer.onclick = event => { if (event.target === viewer) viewer.close(); };
   viewer.onclose = () => {
@@ -542,6 +550,7 @@ function renderGallery() {
       show(index + (event.key === 'ArrowLeft' ? -1 : 1));
     }
   };
+  return open;
 }
 
 function renderHotelDeep() {
@@ -950,7 +959,7 @@ function renderPricing() {
       state.quizData.note = t.pricing.clubQuizNote;
       state.quizStep = 0;
       renderQuiz();
-      document.getElementById('booking')?.scrollIntoView();
+      scrollToBooking();
     };
   }
 }
@@ -1039,7 +1048,7 @@ function jumpToQuizWithService(serviceId) {
   state.quizStep = 1;
   renderQuiz();
   document.querySelector('#quizBody .quiz-question')?.focus({ preventScroll: true });
-  document.getElementById('booking')?.scrollIntoView();
+  scrollToBooking();
 }
 
 function bindBookingForm(body, labels) {
@@ -1389,6 +1398,74 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+const deferredSections = new Map([
+  [document.getElementById('instagram'), renderGallery],
+  [document.getElementById('location'), renderCoverageAndReviews],
+  [document.getElementById('faq'), renderFaq],
+]);
+const renderedSections = new Set();
+let sectionsObserver;
+
+function renderSectionsThrough(target) {
+  if (!target) return false;
+  let changed = false;
+  for (const [section, render] of deferredSections) {
+    if (renderedSections.has(section)) continue;
+    const position = target.compareDocumentPosition(section);
+    if (section !== target && !(position & Node.DOCUMENT_POSITION_PRECEDING)) continue;
+    render();
+    renderedSections.add(section);
+    sectionsObserver?.unobserve(section);
+    changed = true;
+  }
+  return changed;
+}
+
+function scrollToBooking() {
+  const booking = document.getElementById('booking');
+  renderSectionsThrough(booking);
+  booking.scrollIntoView();
+}
+
+function anchorTarget(hash) {
+  try {
+    return hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+  } catch {
+    return null;
+  }
+}
+
+function initDeferredSections() {
+  if ('IntersectionObserver' in window) {
+    sectionsObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) renderSectionsThrough(entry.target);
+      });
+    }, { rootMargin: '640px 0px' });
+    deferredSections.forEach((_, section) => sectionsObserver.observe(section));
+  } else {
+    renderSectionsThrough(document.getElementById('faq'));
+  }
+
+  // Fill earlier sections before native anchor navigation computes the scroll offset.
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const link = event.target.closest('a[href^="#"]');
+    if (link) renderSectionsThrough(anchorTarget(link.hash));
+  }, { capture: true });
+
+  window.addEventListener('hashchange', () => {
+    const target = anchorTarget(location.hash);
+    if (renderSectionsThrough(target)) target.scrollIntoView({ behavior: 'instant' });
+  });
+  const initialTarget = anchorTarget(location.hash);
+  if (initialTarget) {
+    renderSectionsThrough(initialTarget);
+    initialTarget.scrollIntoView({ behavior: 'instant' });
+  }
+}
+
 function renderAll() {
   renderStaticI18n();
   renderHeroFunnels();
@@ -1396,14 +1473,12 @@ function renderAll() {
   renderStats();
   renderAbout();
   renderServices();
-  renderGallery();
   renderHotelDeep();
   renderMethod();
   renderPricing();
-  renderCoverageAndReviews();
   renderQuiz();
-  renderFaq();
   renderFooterMessengers();
+  renderedSections.forEach(section => deferredSections.get(section)());
 }
 
 function bindGlobalControls() {
@@ -1497,7 +1572,9 @@ function initScrollReveal() {
   els.forEach((el) => io.observe(el));
 }
 
+const openGalleryViewer = bindGalleryViewer();
 renderAll();
 bindGlobalControls();
 document.documentElement.classList.add('js');
+initDeferredSections();
 initScrollReveal();

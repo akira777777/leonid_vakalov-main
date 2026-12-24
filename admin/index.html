@@ -73,7 +73,14 @@
         <button type="button" id="add" class="primary" hidden></button>
       </div>
       <div class="panels">
-        <section id="list" aria-labelledby="title"></section>
+        <section id="list" aria-labelledby="title">
+          <nav id="pagination" aria-label="Страницы списка" hidden>
+            <button type="button" id="previousPage" data-action="page" aria-label="Предыдущая страница" data-icon="back"></button>
+            <span id="pageRange" role="status"></span>
+            <button type="button" id="nextPage" data-action="page" aria-label="Следующая страница" data-icon="back"></button>
+          </nav>
+          <div id="rows"></div>
+        </section>
         <section id="detail" tabindex="-1" aria-label="Карточка"></section>
       </div>
     </div>

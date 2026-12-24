@@ -2,3 +2,10 @@
 tests/
 supabase/
 README.md
+cloudflare/
+.cloudflare-public/
+.cloudflare-stage-*/
+.dev.vars*
+.wrangler/
+wrangler.jsonc
+maintenance/vercel-legacy.json

@@ -14,8 +14,9 @@ const date = (value, options) => new Date(value).toLocaleString('ru-RU', options
 const time = { hour: '2-digit', minute: '2-digit' };
 const day = { day: 'numeric', month: 'short' };
 const mobile = matchMedia('(max-width: 900px)');
+const pageSize = 50;
 let data, preview, selected, editing, timer;
-let tab = 'bookings', filter = 'all', busy = false;
+let tab = 'bookings', filter = 'all', page = 0, busy = false;
 let setup = false;
 let expiresAt = 0, expiryTimer;
 
@@ -45,6 +46,10 @@ async function request(action, payload = {}, { restore = false } = {}) {
     if (action !== 'login') lock();
     if (restore) return null;
     throw new Error(action === 'login' ? 'Проверьте пароль.' : 'Сеанс завершён. Войдите снова.');
+  }
+  if (response.status === 404 && (action === 'save' || action === 'link')) {
+    const record = payload.table === 'bookings' ? 'Заявка' : 'Карточка';
+    throw new Error(record + ' больше недоступна. Обновите список.');
   }
   if (response.status === 422) throw new Error('Проверьте введённые данные. Новый пароль должен отличаться от временного.');
   if (response.status === 409) throw new Error('Проверьте контакт клиента и обновите список.');
@@ -84,9 +89,10 @@ async function perform(task, getFocus) {
 function lock() {
   clearTimeout(expiryTimer);
   expiresAt = 0;
-  data = selected = editing = null;
-  $('#editor').close();
-  for (const id of ['#editForm', '#list', '#detail', '#filters', '#badge']) $(id).replaceChildren();
+  data = selected = null;
+  closeEditor();
+  for (const id of ['#rows', '#detail', '#filters', '#badge', '#pageRange']) $(id).replaceChildren();
+  $('#pagination').hidden = true;
   $('#search').value = '';
   $('#search').dataset.previous = '';
   $('#workspace').hidden = true;
@@ -182,8 +188,23 @@ function dirty() {
 function canLeave() {
   return !dirty() || confirm('Выйти без сохранения заметки?');
 }
+function formValues() {
+  return Object.fromEntries(new FormData($('#editForm')));
+}
+function editorDirty() {
+  return $('#editor').open && JSON.stringify(formValues()) !== editing.initialValues;
+}
+function closeEditor() {
+  $('#editor').close();
+  $('#editForm').replaceChildren();
+  editing = null;
+}
+function cancelEditor() {
+  if (busy || (editorDirty() && !confirm('Закрыть карточку без сохранения изменений?'))) return;
+  closeEditor();
+}
 window.addEventListener('beforeunload', event => {
-  if (dirty() || $('#editor').open) {
+  if (dirty() || editorDirty()) {
     event.preventDefault();
     event.returnValue = true;
   }
@@ -193,6 +214,7 @@ function navigate(next, id) {
   tab = next;
   selected = id;
   filter = 'all';
+  page = 0;
   $('#search').value = '';
   $('#search').dataset.previous = '';
   $('#list').scrollTop = 0;
@@ -256,11 +278,20 @@ function render() {
   $('#add').innerHTML = icon('plus') + 'Добавить ' + singular[tab];
   $('#search').placeholder = tab === 'dogs' ? 'Кличка или владелец' : 'Имя, контакт или кличка';
   const rows = results();
-  if (!rows.some(row => row.id === selected)) {
-    selected = rows[0]?.id;
+  const index = rows.findIndex(row => row.id === selected);
+  const lastPage = Math.max(0, Math.ceil(rows.length / pageSize) - 1);
+  page = index < 0 ? Math.min(page, lastPage) : Math.floor(index / pageSize);
+  const start = page * pageSize;
+  const visible = rows.slice(start, start + pageSize);
+  if (index < 0) {
+    selected = visible[0]?.id;
     $('#workspace').classList.remove('viewing');
   }
-  $('#list').innerHTML = rows.map(rowButton).join('') || `<div class="empty">${icon('search')}
+  $('#pagination').hidden = lastPage === 0;
+  $('#pageRange').textContent = rows.length ? `${start + 1}–${start + visible.length} из ${rows.length}` : '';
+  $('#previousPage').disabled = page === 0;
+  $('#nextPage').disabled = page === lastPage;
+  $('#rows').innerHTML = visible.map(rowButton).join('') || `<div class="empty">${icon('search')}
     ${data[tab].length ? 'Ничего не найдено' : 'Здесь пока нет записей'}
     ${filter !== 'all' || $('#search').value ? '<button data-action="reset">Сбросить фильтры</button>' : ''}</div>`;
   renderDetail();
@@ -341,7 +372,6 @@ async function update(change) {
 function edit(table, row = {}, clientId = row.client_id) {
   const dog = table === 'dogs';
   if (dog && !data.clients.length) return notice('Сначала добавьте владельца в разделе «Клиенты».');
-  editing = { table, id: row.id };
   $('#editForm').innerHTML = `
     <div class="detailTop"><h2 id="formTitle">${row.id ? 'Изменить' : 'Добавить'} ${singular[table]}</h2>
       <button type="button" class="icon" aria-label="Закрыть" data-action="cancel">${icon('cross')}</button></div>
@@ -355,22 +385,27 @@ function edit(table, row = {}, clientId = row.client_id) {
     <p id="formError" role="alert"></p>
     <button class="primary">Сохранить</button>`;
   $('#editForm').elements.notes.value = row.notes || '';
+  editing = { table, id: row.id, initialValues: JSON.stringify(formValues()) };
   $('#editor').showModal();
 }
-$('#editor').oncancel = event => { if (busy) event.preventDefault(); };
+$('#editor').oncancel = event => {
+  event.preventDefault();
+  cancelEditor();
+};
 $('#editForm').onsubmit = event => {
   event.preventDefault();
-  const fields = Object.fromEntries(new FormData(event.currentTarget));
+  const { table, id } = editing;
+  const fields = formValues();
   fields.name = fields.name.trim();
   if (!fields.name) return notice('Заполните имя или кличку.');
-  if (editing.table === 'clients') {
+  if (table === 'clients') {
     fields.contact = normalizeContact(fields.contact);
     if (!fields.contact) return notice('Введите номер телефона или @имя в Telegram.');
   }
   perform(async () => {
-    const saved = await update({ ...editing, fields });
-    $('#editor').close();
-    navigate(editing.table, saved.id);
+    const saved = await update({ table, id, fields });
+    closeEditor();
+    navigate(table, saved.id);
     notice('Карточка сохранена');
   }, () => $('#editor').open ? $('#editForm button.primary') : selectedCard());
 };
@@ -382,6 +417,7 @@ $('#search').oninput = () => {
   }
   $('#search').dataset.previous = $('#search').value;
   selected = null;
+  page = 0;
   $('#list').scrollTop = 0;
   render();
 };
@@ -403,7 +439,7 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || busy) return;
   const { action, filter: key, tab: next, id, target } = button.dataset;
-  if (action === 'cancel') return $('#editor').close();
+  if (action === 'cancel') return cancelEditor();
   if (!data) return;
   if (action === 'copy') {
     const contact = current().contact || owner(current()).contact;
@@ -433,9 +469,18 @@ document.addEventListener('click', event => {
   if (key) {
     filter = key;
     selected = null;
+    page = 0;
     $('#list').scrollTop = 0;
     render();
     $('#filters [aria-pressed=true]').focus();
+    return;
+  }
+  if (action === 'page') {
+    page += button.id === 'nextPage' ? 1 : -1;
+    selected = null;
+    $('#list').scrollTop = 0;
+    render();
+    (button.disabled ? $('#pagination button:not(:disabled)') : button).focus();
     return;
   }
   if (id) {

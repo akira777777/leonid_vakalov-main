@@ -78,3 +78,43 @@ test('Trainer requires a session, activates once, and uses user-scoped credentia
   assert.equal(logout.status, 200);
   assert.match(logout.headers.get('set-cookie'), /Max-Age=0/);
 });
+
+test('Trainer can relink a booking and gets 404 when it disappears', async t => {
+  const previous = process.env;
+  process.env = { ...previous, SUPABASE_URL: 'https://database.test', SUPABASE_PUBLISHABLE_KEY: 'public-key' };
+  t.after(() => { process.env = previous; });
+  const clientId = 'c5b79051-2c96-4fe5-9d5a-45b745d6e302';
+  const row = { id, client_id: clientId };
+  const client = { id: clientId, notes: 'Existing notes' };
+  let linkError;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const path = new URL(url).pathname;
+    assert.equal(options.headers.Authorization, 'Bearer token');
+    assert.equal(options.headers.apikey, 'public-key');
+    switch (path) {
+      case '/rest/v1/rpc/trainer_access': return Response.json(true);
+      case '/rest/v1/rpc/link_booking':
+        assert.deepEqual(JSON.parse(options.body), { booking_id: id });
+        return linkError ? Response.json({ code: linkError }, { status: 400 }) : Response.json(clientId);
+      case '/rest/v1/booking_requests':
+        return Response.json(options.method === 'PATCH' ? [] : [row]);
+      case '/rest/v1/clients': return Response.json([client]);
+      default: assert.fail('Unexpected backend request: ' + path);
+    }
+  });
+  const link = () => send(trainer, { action: 'link', table: 'bookings', id }, { cookie: true });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await link();
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { row, client });
+  }
+  linkError = 'P0002';
+  const missing = await link();
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get('Cache-Control'), 'private, no-store');
+  assert.deepEqual(await missing.json(), {});
+  linkError = 'XX000';
+  assert.equal((await link()).status, 503);
+  assert.equal((await send(trainer, { action: 'save', table: 'bookings', id, fields: { status: 'closed' } },
+    { cookie: true })).status, 404);
+});

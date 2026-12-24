@@ -5,6 +5,14 @@
     "setup": "npm ci --prefix tests --ignore-scripts",
     "sync": "node tests/sync.mjs",
     "check": "npm run check --prefix tests",
-    "test": "npm test --prefix tests"
+    "test": "npm test --prefix tests",
+    "build:cloudflare": "node cloudflare/build.mjs",
+    "test:cloudflare": "npm run build:cloudflare && node --test tests/cloudflare.test.mjs"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
   }
 }

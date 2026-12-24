@@ -22,7 +22,9 @@ async function openPage(t, route, options = {}, beforeNavigation) {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
     // Expected HTTP errors are exercised explicitly by API mocks below.
-    if (message.type() === 'error' && !(route === '/admin/' && /status of 401/.test(message.text()))) errors.push(message.text());
+    const expectedTrainerResponse = route === '/admin/' &&
+      message.location().url.endsWith('/api/trainer') && /status of (401|404)/.test(message.text());
+    if (message.type() === 'error' && !expectedTrainerResponse) errors.push(message.text());
   });
   // Serve files from this checkout and keep every browser request local.
   await page.route('**/*', async request => {
@@ -143,6 +145,105 @@ test('Trainer inbox keeps keyboard focus when switching filters and opening a bo
   assert.equal(await page.locator(':focus').getAttribute('id'), 'status');
 });
 
+test('Trainer protects unsaved client and dog card edits on Escape and close', async t => {
+  const page = await openPage(t, '/admin/?demo');
+  for (const tab of ['clients', 'dogs']) {
+    await page.click(`[data-tab=${tab}]`);
+    const edit = page.locator('#detail [data-action=edit]');
+    await edit.click();
+    assert.equal(await page.evaluate(() =>
+      window.dispatchEvent(new Event('beforeunload', { cancelable: true }))), true);
+    await page.keyboard.press('Escape');
+    await page.locator('#editor').waitFor({ state: 'hidden' });
+
+    await edit.click();
+    const notes = page.locator('#editForm [name=notes]');
+    await notes.fill('Карточка с черновиком');
+    assert.equal(await page.evaluate(() =>
+      window.dispatchEvent(new Event('beforeunload', { cancelable: true }))), false);
+    const declined = page.waitForEvent('dialog').then(async dialog => {
+      assert.match(dialog.message(), /без сохранения/);
+      await dialog.dismiss();
+    });
+    await Promise.all([declined, page.keyboard.press('Escape')]);
+    assert.equal(await notes.inputValue(), 'Карточка с черновиком');
+    assert.equal(await page.isVisible('#editor'), true);
+
+    const accepted = page.waitForEvent('dialog').then(async dialog => {
+      assert.match(dialog.message(), /без сохранения/);
+      await dialog.accept();
+    });
+    await Promise.all([accepted, page.click('#editForm [data-action=cancel]')]);
+    await page.locator('#editor').waitFor({ state: 'hidden' });
+    await edit.click();
+    assert.equal(await notes.inputValue(), '');
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('Trainer paginates all three lists and searches beyond the first page', async t => {
+  const { previewData } = await import('../admin/demo.js');
+  const sample = previewData();
+  const records = Object.fromEntries(Object.entries(sample).map(([table, rows]) => [table,
+    Array.from({ length: 103 }, (_, index) => ({
+      ...rows[0], id: table + index, name: 'Запись ' + (index + 1),
+      client_id: table === 'clients' ? undefined : 'clients' + index,
+    })),
+  ]));
+  const page = await openPage(t, '/admin/', {}, page =>
+    page.route('**/api/trainer', route => route.fulfill({ json: records })));
+  const rows = page.locator('#list .row');
+  for (const tab of ['bookings', 'clients', 'dogs']) {
+    await page.click(`[data-tab=${tab}]`);
+    assert.equal(await rows.count(), 50);
+    assert.equal(await page.textContent('#pageRange'), '1–50 из 103');
+    await page.click('#nextPage');
+    assert.equal(await rows.count(), 50);
+    assert.equal(await page.textContent('#pageRange'), '51–100 из 103');
+    await page.click('#nextPage');
+    assert.equal(await rows.count(), 3);
+    assert.equal(await page.textContent('#pageRange'), '101–103 из 103');
+    await page.click('#previousPage');
+    await page.fill('#search', 'Запись 103');
+    assert.equal(await rows.count(), 1);
+    assert.match(await rows.first().innerText(), /Запись 103/);
+    assert.equal(await page.isVisible('#pagination'), false);
+  }
+  await page.fill('#search', '');
+  await checkWidths(page);
+});
+
+test('Trainer shows a specific warning when a booking disappears before linking', async t => {
+  const { previewData } = await import('../admin/demo.js');
+  const page = await openPage(t, '/admin/', {}, page => page.route('**/api/trainer', route => {
+    const action = route.request().postDataJSON().action;
+    return action === 'load'
+      ? route.fulfill({ json: previewData() })
+      : route.fulfill({ status: 404, json: {} });
+  }));
+  await page.click('[data-action=link]');
+  await page.locator('#notice').waitFor({ state: 'visible' });
+  assert.equal(await page.textContent('#notice'), 'Заявка больше недоступна. Обновите список.');
+});
+
+test('Trainer locks the workspace and clears the open card when the session expires', async t => {
+  const { previewData } = await import('../admin/demo.js');
+  const start = new Date('2026-01-01T12:00:00Z');
+  const page = await openPage(t, '/admin/', {}, async page => {
+    await page.clock.install({ time: start });
+    await page.route('**/api/trainer', route => route.fulfill({
+      json: { ...previewData(), expiresAt: start.getTime() / 1000 + 30 },
+    }));
+  });
+  await page.click('[data-tab=clients]');
+  await page.click('#detail [data-action=edit]');
+  await page.fill('#editForm [name=notes]', 'Черновик для проверки');
+  await page.clock.fastForward(31000);
+  await page.locator('#gate').waitFor({ state: 'visible' });
+  assert.equal(await page.textContent('#loginError'), 'Сеанс завершён. Войдите снова.');
+  assert.equal(await page.locator('#editForm input, #editForm textarea, #list .row').count(), 0);
+});
+
 async function checkWidths(page) {
   for (const width of [1440, 1121, 1024, 768, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 820 });
@@ -159,6 +260,8 @@ for (const [lang, route, channel] of [['ru', '/', 't.me'], ['en', '/en/', 'wa.me
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[data-i18n]')]
       .filter(el => !el.textContent.trim()).map(el => el.dataset.i18n)), []);
     assert.equal(await page.locator('.price-card').count(), 4);
+    await page.locator('.main-nav a[href="#instagram"]').press('Enter');
+    await page.locator('.insta-card').first().waitFor();
     assert.equal(await page.locator('.insta-card').count(), 16);
     const heroPrices = await page.locator('#heroFunnels [data-funnel-price]').allTextContents();
     assert.equal(heroPrices.length, 3);
@@ -219,6 +322,7 @@ test('Services, filters, schedule, FAQ, discount and persisted currency', async 
     });
     assert.ok(src.includes(file), src);
   }
+  await page.locator('.main-nav a[href="#instagram"]').press('Enter');
   const firstPost = await page.locator('.insta-card').first().elementHandle();
   for (const [key, count] of [['sport', 8], ['method', 8], ['all', 16]]) {
     await page.click(`[data-insta-filter="${key}"]`);
@@ -226,6 +330,7 @@ test('Services, filters, schedule, FAQ, discount and persisted currency', async 
   }
   await page.click('[data-schedule-idx="1"]');
   assert.equal(await page.getAttribute('#hotelTimeline .is-active', 'data-schedule-idx'), '1');
+  await page.locator('#faq').scrollIntoViewIfNeeded();
   await page.click('[data-faq-idx="1"]');
   assert.equal(await page.locator('.faq-answer:visible').count(), 1);
   await page.click('[data-faq-idx="1"]');

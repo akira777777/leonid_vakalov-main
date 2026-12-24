@@ -1,3 +1,9 @@
 .vercel
 node_modules/
 .env*
+.dev.vars*
+.wrangler/
+.cloudflare-public/
+.cloudflare-stage-*/
+cloudflare/.generated-video-sizes.json
+supabase/.temp/
