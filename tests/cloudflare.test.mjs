@@ -115,7 +115,7 @@ test('maintenance serves all three languages, pauses bookings and keeps trainer 
 
 test('preview requires a valid Cloudflare Access token for HTML, assets and API', async t => {
   const origin = 'https://preview.leonidvakalov.site';
-  for (const path of ['/', '/en/', '/assets/favicon.svg', '/admin/', '/api/trainer']) {
+  for (const path of ['/', '/assets/favicon.svg', '/admin/', '/api/trainer']) {
     const response = await preview.fetch(origin + path);
     assert.equal(response.status, 403);
     assert.match(response.headers.get('Cache-Control'), /no-store/);
@@ -137,7 +137,7 @@ test('preview requires a valid Cloudflare Access token for HTML, assets and API'
     .setAudience(audience).setExpirationTime(expiry).sign(privateKey);
   for (const [audience, expiry, status] of [[accessAudience, '5m', 200],
     ['another-application', '5m', 403], [accessAudience, 1, 403]]) {
-    const result = await preview.fetch(origin + '/en/', { headers: { 'Cf-Access-Jwt-Assertion': await token(audience, expiry) } });
+    const result = await preview.fetch(origin + '/', { headers: { 'Cf-Access-Jwt-Assertion': await token(audience, expiry) } });
     assert.equal(result.status, status);
     assert.match(result.headers.get('Cache-Control'), /no-store/);
     await result.body?.cancel();
@@ -145,11 +145,16 @@ test('preview requires a valid Cloudflare Access token for HTML, assets and API'
 });
 
 test('release serves only intended paths and redirects older public URLs directly', async () => {
-  for (const path of ['/', '/en/', '/sr/', '/club-card/', '/assets/favicon.svg', '/robots.txt', '/sitemap.xml']) {
+  for (const path of ['/', '/assets/favicon.svg', '/robots.txt', '/sitemap.xml']) {
     const response = await release.fetch(site + path);
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');
     await response.body?.cancel();
+  }
+  for (const path of ['/en/', '/sr/', '/club-card/']) {
+    const old = await release.fetch(site + path, { redirect: 'manual' });
+    assert.equal(old.status, 301, path);
+    assert.equal(old.headers.get('Location'), site + '/');
   }
   for (const path of ['/README.md', '/package.json', '/api/trainer.mjs', '/cloudflare/worker.mjs',
     '/supabase/migrations/202612230002_trainer.sql', '/tests/site.test.cjs', '/maintenance/']) {
@@ -169,8 +174,8 @@ test('release routes booking, trainer sessions and notify through the existing A
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
     return url.origin === database ? syntheticSupabase(url, options) : realFetch(input, options);
   });
-  const [service, location] = TRANSLATIONS.en.quiz.steps;
-  const data = { id: uuid, lang: 'en', service: service.options[0].value, location: location.options[0].value,
+  const [service, location] = TRANSLATIONS.ru.quiz.steps;
+  const data = { id: uuid, lang: 'ru', service: service.options[0].value, location: location.options[0].value,
     name: 'Synthetic client', contact: '@synthetic_client', dog: '', note: '', tasks: [] };
   const booking = await post(release, '/api/booking', data);
   assert.equal(booking.status, 200, `Synthetic upstream calls: ${calls.length}`);

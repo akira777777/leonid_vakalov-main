@@ -67,6 +67,9 @@ async function respond(request, env, context, { url, path, preview, admin, api, 
   if (!maintenance && !preview && isRead && redirectHosts.has(url.hostname) && !admin && !api) {
     return canonicalRedirect(url);
   }
+  if (!maintenance && !preview && isRead && /^\/(?:sr|en|club-card)(?:\/|$)/.test(path)) {
+    return Response.redirect(new URL('/', url), 301);
+  }
   if (api) {
     const handler = endpoints.get(path);
     if (!handler) return Response.json({ ok: false }, { status: 404 });

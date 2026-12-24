@@ -46,23 +46,31 @@ async function openPage(t, route, options = {}, beforeNavigation) {
   return page;
 }
 
-test('Disabled analytics does not persist attribution; changing language preserves campaign parameters', async t => {
-  const page = await openPage(t, '/?lang=ru&utm_source=campaign#about');
+test('Disabled analytics does not persist attribution and keeps campaign parameters', async t => {
+  const page = await openPage(t, '/?utm_source=campaign#about');
   assert.deepEqual(await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]
     .filter(key => key.startsWith('lv_utm_'))), []);
-  await page.click('.header-controls [data-lang=en]');
   const url = new URL(page.url());
-  assert.equal(url.pathname, '/en/');
+  assert.equal(url.pathname, '/');
   assert.equal(url.searchParams.get('utm_source'), 'campaign');
-  assert.equal(url.searchParams.has('lang'), false);
   assert.equal(url.hash, '#about');
 });
 
-test('Serbian metadata retains the complete quoted description', async t => {
-  const page = await openPage(t, '/sr/', { javaScriptEnabled: false });
-  const description = await page.locator('meta[name=description]').getAttribute('content');
-  assert.match(description, /konverzacijski klub.*mini-pansion/);
+test('The site is Russian-only without prices, currency switch or boarding', async t => {
+  const page = await openPage(t, '/');
+  assert.equal(await page.getAttribute('html', 'lang'), 'ru');
+  for (const selector of ['[data-lang]', '[data-currency]', '.price-card', '#pricing', '#mini-hotel', '#hotelCalendarCard']) {
+    assert.equal(await page.locator(selector).count(), 0, selector);
+  }
+  await page.locator('#faq').scrollIntoViewIfNeeded();
+  assert.doesNotMatch(await page.locator('body').innerText(), /RSD|EUR|€|гостиниц|hotel/i);
+  assert.equal(await page.locator('link[rel=alternate][hreflang=sr], link[rel=alternate][hreflang=en]').count(), 0);
+  for (const old of ['/sr/', '/en/', '/club-card/']) {
+    const response = await page.request.get('http://localhost' + old).catch(() => null);
+    assert.ok(!response || !response.ok(), old);
+  }
 });
+
 
 test('Trainer first login, password activation, session restore and logout', async t => {
   let activated = false, authenticated = false;
@@ -252,68 +260,67 @@ async function checkWidths(page) {
   }
 }
 
-for (const [lang, route, channel] of [['ru', '/', 't.me'], ['en', '/en/', 'wa.me'], ['sr', '/sr/', 'viber:']]) {
-  test(`${lang} — translations, photos, contacts and responsive layout`, async t => {
-    const page = await openPage(t, route);
-    assert.equal(await page.getAttribute('html', 'lang'), lang);
-    assert.ok((await page.getAttribute('#heroDirectMessengerBtn', 'href')).includes(channel));
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[data-i18n]')]
-      .filter(el => !el.textContent.trim()).map(el => el.dataset.i18n)), []);
-    assert.equal(await page.locator('.price-card').count(), 4);
-    await page.locator('.main-nav a[href="#instagram"]').press('Enter');
-    await page.locator('.insta-card').first().waitFor();
-    assert.equal(await page.locator('.insta-card').count(), 16);
-    const heroPrices = await page.locator('#heroFunnels [data-funnel-price]').allTextContents();
-    assert.equal(heroPrices.length, 3);
-    assert.ok(heroPrices.every(text => /RSD\s*\/\s*\S/.test(text)));
-    assert.doesNotMatch(await page.locator('#heroFunnels').innerText(), /undefined/);
-    const images = await page.evaluate(() => Promise.all([...document.images].map(async img => {
-      img.loading = 'eager';
-      await img.decode();
-      return img.currentSrc;
-    })));
-    assert.ok(images.every(src => src.endsWith('.avif')));
-    assert.equal(new Set(images).size, 19);
-    await checkWidths(page);
-    await page.click('#mobileMenuToggle');
-    assert.ok(await page.isVisible('#mobileDrawer'));
-    await page.click('#mobileDrawer a[href="#pricing"]');
-    assert.ok(await page.isHidden('#mobileDrawer'));
-  });
-}
+test('Translations, photos, contacts and responsive layout', async t => {
+  const page = await openPage(t, '/');
+  assert.equal(await page.getAttribute('html', 'lang'), 'ru');
+  assert.ok((await page.getAttribute('#heroDirectMessengerBtn', 'href')).includes('t.me'));
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[data-i18n]')]
+    .filter(el => !el.textContent.trim()).map(el => el.dataset.i18n)), []);
+  await page.locator('.main-nav a[href="#instagram"]').press('Enter');
+  await page.locator('.insta-card').first().waitFor();
+  assert.equal(await page.locator('.insta-card').count(), 16);
+  assert.equal(await page.locator('#heroFunnels .funnel-card').count(), 2);
+  assert.doesNotMatch(await page.locator('#heroFunnels').innerText(), /undefined|RSD|€/);
+  const images = await page.evaluate(() => Promise.all([...document.images].map(async img => {
+    img.loading = 'eager';
+    await img.decode();
+    return img.currentSrc;
+  })));
+  assert.ok(images.length > 0);
+  assert.ok(images.every(src => src.endsWith('.avif')));
+  await checkWidths(page);
+  await page.click('#mobileMenuToggle');
+  assert.ok(await page.isVisible('#mobileDrawer'));
+  await page.click('#mobileDrawer a[href="#services"]');
+  assert.ok(await page.isHidden('#mobileDrawer'));
+});
 
 test('High-density display loads the large hero and the first screen works without JS', async t => {
-  const page = await openPage(t, '/en/', { deviceScaleFactor: 2, javaScriptEnabled: false });
+  const page = await openPage(t, '/', { deviceScaleFactor: 2, javaScriptEnabled: false });
   assert.match(await page.locator('.hero-photo-frame img').evaluate(img => img.currentSrc), /enhanced\.avif$/);
   assert.equal(await page.locator('.hero-copy').evaluate(el => getComputedStyle(el).opacity), '1');
-  assert.match(await page.textContent('.hero-subtitle'), /dog/i);
+  assert.match(await page.textContent('.hero-subtitle'), /собак/i);
   assert.ok(await page.locator('#booking .fallback-actions > a').isVisible());
   assert.ok(await page.locator('.header-controls').isHidden());
 });
 
-test('Language follows direct links, switches and navigation to the card', async t => {
-  const page = await openPage(t, '/en/');
-  await page.click('[data-i18n="pricing.clubCardOpen"]');
-  await page.waitForURL('**/club-card/?lang=en');
-  assert.equal(await page.getAttribute('html', 'lang'), 'en');
-  await page.click('[data-card-lang=sr]');
-  await page.reload();
-  assert.equal(await page.getAttribute('html', 'lang'), 'sr');
-  await page.click('#backToSiteBtn');
-  await page.waitForURL('**/sr/');
-  await page.click('.header-controls [data-lang=ru]');
-  assert.equal(new URL(page.url()).pathname, '/');
-  assert.equal(await page.getAttribute('html', 'lang'), 'ru');
-  assert.equal(await page.getAttribute('[data-i18n="pricing.clubCardOpen"]', 'href'), '/club-card/?lang=ru');
+test('Reveal animations finish visible and are skipped with reduced motion', async t => {
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const page = await openPage(t, '/', { reducedMotion });
+    // Lazy sections grow the page while scrolling, so re-measure until the bottom is reached.
+    await page.evaluate(async () => {
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      let last = -1;
+      while (scrollY + innerHeight < document.documentElement.scrollHeight - 1 && scrollY !== last) {
+        last = scrollY;
+        scrollBy(0, 400);
+        await wait(80);
+      }
+      await wait(1000);
+    });
+    await page.waitForFunction(() => [...document.querySelectorAll('.reveal')]
+      .every(el => getComputedStyle(el).opacity === '1') && !document.querySelector('[style*="opacity"]'));
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('motion')), reducedMotion === 'no-preference');
+  }
 });
 
-test('Services, filters, schedule, FAQ, discount and persisted currency', async t => {
+test('Services, filters and FAQ', async t => {
   const page = await openPage(t, '/');
-  await page.click('[data-jump-service=hotel]');
-  assert.equal(await page.locator(':focus').getAttribute('data-service-tab'), 'hotel');
+  await page.click('[data-jump-service=groups]');
+  assert.equal(await page.locator(':focus').getAttribute('data-service-tab'), 'groups');
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator(':focus').getAttribute('data-service-tab'), 'mobile');
-  for (const [id, file] of [['groups', 'plyusha'], ['hotel', 'mini-hotel'], ['mobile', 'shepherd']]) {
+  for (const [id, file] of [['groups', 'plyusha'], ['mobile', 'shepherd']]) {
     await page.click(`[data-service-tab="${id}"]`);
     assert.equal(await page.getAttribute('#serviceTabs [aria-selected=true]', 'data-service-tab'), id);
     const src = await page.locator('#serviceImage').evaluate(async img => {
@@ -328,46 +335,31 @@ test('Services, filters, schedule, FAQ, discount and persisted currency', async 
     await page.click(`[data-insta-filter="${key}"]`);
     assert.equal(await page.locator('.insta-card:visible').count(), count);
   }
-  await page.click('[data-schedule-idx="1"]');
-  assert.equal(await page.getAttribute('#hotelTimeline .is-active', 'data-schedule-idx'), '1');
   await page.locator('#faq').scrollIntoViewIfNeeded();
   await page.click('[data-faq-idx="1"]');
   assert.equal(await page.locator('.faq-answer:visible').count(), 1);
   await page.click('[data-faq-idx="1"]');
   assert.equal(await page.locator('.faq-answer:visible').count(), 0);
-  await page.selectOption('#pricingHotelTier [data-hotel-tier]', 'second');
-  assert.match(await page.textContent('.price-card:last-child .price-main'), /1\s900 RSD/);
-  assert.equal(await page.inputValue('#hotelCalendarCard [data-hotel-tier]'), 'second');
-  await page.selectOption('#pricingHotelTier [data-hotel-tier]', 'repeat');
-  assert.match(await page.textContent('.price-card:last-child .price-main'), /1\s800 RSD/);
-  await page.click('#pricing [data-currency=EUR]');
-  assert.ok((await page.locator('#heroFunnels [data-funnel-price]').allTextContents()).every(text => text.includes('€')));
-  assert.match(await page.textContent('#servicePriceNote'), /26 €/);
-  assert.match(await page.textContent('.price-card:last-child .price-main'), /15 €/);
-  assert.equal(await page.locator('[data-currency=EUR].is-active').count(), 3);
   assert.ok(await firstPost.evaluate(el => el.isConnected));
-  await page.reload();
-  assert.match(await page.textContent('#servicePriceNote'), /26 €/);
 });
 
 test('Booking keeps user input and generates the same message for each messenger', async t => {
   const page = await openPage(t, '/');
   assert.ok(await page.isHidden('#quizBackBtn'));
-  await page.click('[data-price-cta=hotel]');
+  await page.click('[data-service-tab=groups]');
+  await page.click('#serviceCtaBtn');
   await page.locator('[data-quiz-opt]').last().click();
   const field = await page.locator('#quizDogInput').elementHandle();
   await field.fill('Тай & "Плюша"');
   await page.locator('[data-task-chip]').first().click();
   assert.ok(await field.evaluate(el => el.isConnected));
   assert.equal(await page.locator('[data-task-chip][aria-pressed=true]').count(), 1);
-  await page.click('.header-controls [data-currency=EUR]');
-  assert.ok(await field.evaluate(el => el.isConnected));
   await page.click('#quizNextBtn');
   await page.fill('#quizNameInput', 'Аня <Тест>');
   await page.fill('#quizNoteInput', '10:00 + #1 ' + 'x'.repeat(100));
   const preview = await page.textContent('#quizMsgPreview');
-  for (const part of ['Мини-гостиница', 'Тай & "Плюша"', 'Аня <Тест>', '10:00 + #1']) {
-    assert.ok(preview.includes(part));
+  for (const part of ['Группы спортивного совершенствования', 'Тай & "Плюша"', 'Аня <Тест>', '10:00 + #1']) {
+    assert.ok(preview.includes(part), part);
   }
   const links = await page.locator('[data-msg-channel]').evaluateAll(nodes => nodes.map(a => a.href));
   assert.equal(links.length, 3);
@@ -381,7 +373,7 @@ test('Booking keeps user input and generates the same message for each messenger
 });
 
 test('Only explicit submission sends contact data, retries use one ID', async t => {
-  const page = await openPage(t, '/en/', { viewport: { width: 360, height: 800 } });
+  const page = await openPage(t, '/', { viewport: { width: 360, height: 800 } });
   await page.evaluate(() => {
     window.testEvents = [];
     window.LVTracking = { trackEvent: (name, payload) => window.testEvents.push({ name, payload }) };
@@ -397,16 +389,16 @@ test('Only explicit submission sends contact data, retries use one ID', async t 
   await page.fill('#quizNameInput', 'Test');
   await page.fill('#quizContact', 'abc');
   await send.click();
-  assert.match(await status.textContent(), /Enter your name/);
+  assert.match(await status.textContent(), /Укажите имя/);
   await page.fill('#quizContact', '@test_booking');
   assert.equal(requests.length, 0);
   assert.ok(!(await page.textContent('#quizMsgPreview')).includes('@test_booking'));
   await send.click();
-  await status.filter({ hasText: 'could not confirm' }).waitFor();
+  await status.filter({ hasText: 'Не удалось подтвердить' }).waitFor();
   assert.equal(await page.evaluate(() => window.testEvents.filter(e => e.name === 'generate_lead').length), 0);
   assert.equal(await page.locator('[data-msg-channel]').count(), 3);
   await send.click();
-  await status.filter({ hasText: 'Inquiry received' }).waitFor();
+  await status.filter({ hasText: 'Заявка получена' }).waitFor();
   assert.equal(requests.length, 2);
   assert.deepEqual(requests[0], requests[1]);
   assert.equal(requests[0].contact, '@test_booking');
@@ -422,142 +414,8 @@ test('Only explicit submission sends contact data, retries use one ID', async t 
   await checkWidths(page);
 });
 
-test('Mobile club card switches languages, changes QR and exports all PNGs', async t => {
-  const page = await openPage(t, '/club-card/');
-  const { SITE_CONFIG: config } = await import('../config.js');
-  const targets = {
-    site: new URL(config.siteUrl).origin,
-    telegram: 'https://t.me/' + config.telegramUsername,
-    group: config.telegramGroupUrl,
-    instagram: config.instagramUrl,
-  };
-  await checkWidths(page);
-  for (const lang of ['sr', 'en', 'ru']) {
-    await page.click(`[data-card-lang=${lang}]`);
-    assert.equal(await page.getAttribute('html', 'lang'), lang);
-    assert.ok((await page.textContent('[data-qr=site]')).includes(new URL(targets.site).host));
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-  }
-  await page.fill('#ownerInput', 'Анна');
-  await page.fill('#dogInput', 'Тай');
-  await page.fill('#cardNoInput', 'LV-042');
-  for (const [id, url] of Object.entries(targets)) {
-    await page.click(`[data-qr=${id}]`);
-    const pixels = await page.locator('#backCanvas').evaluate(canvas => {
-      const { data } = canvas.getContext('2d').getImageData(650, 82, 296, 296);
-      return Array.from(data);
-    });
-    const code = jsQR(Uint8ClampedArray.from(pixels), 296, 296);
-    assert.equal(code?.data, url, 'QR destination for ' + id);
-    assert.equal(await page.textContent('#activeQrUrlBadge'), url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''));
-  }
-  for (const [side, width, height] of [['Front', 1011, 638], ['Back', 1011, 638], ['Both', 1107, 1420]]) {
-    const [download] = await Promise.all([
-      page.waitForEvent('download'), page.click(`#download${side}Btn`),
-    ]);
-    assert.ok(download.suggestedFilename().includes('LV-042'));
-    const png = await fs.readFile(await download.path());
-    assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a');
-    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height]);
-  }
-});
-
-test('Printed loyalty card uses changed tariffs and discounts rather than stale hard-coded prices', async t => {
-  const configSource = await fs.readFile(path.join(__dirname, '..', 'config.js'), 'utf8');
-  const changed = configSource.replace('hotelDay: 2000', 'hotelDay: 2500')
-    .replace('hotelDiscounts: { second: 5, repeat: 10 }', 'hotelDiscounts: { second: 6, repeat: 12 }');
-  const page = await openPage(t, '/club-card/?lang=en', {}, async page => {
-    await page.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: changed }));
-    await page.addInitScript(() => {
-      window.drawnCardText = [];
-      const original = CanvasRenderingContext2D.prototype.fillText;
-      CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
-        window.drawnCardText.push(String(text));
-        return original.call(this, text, ...args);
-      };
-    });
-  });
-  await page.waitForFunction(() => window.drawnCardText.some(text => text.includes('2,200 RSD')));
-  const rendered = (await page.evaluate(() => window.drawnCardText)).join(' ');
-  assert.match(await page.textContent('#studioTitle'), /6% \/ 12%/);
-  assert.match(rendered, /2,500 RSD/);
-  assert.match(rendered, /2,350 RSD/);
-  assert.match(rendered, /2,200 RSD/);
-  assert.match(rendered, /−12%/);
-});
-
-test('Boarding calendar selects dates, calculates nights/cost and syncs to booking & messengers (RU/SR/EN)', async t => {
-  for (const [lang, route, nightsText, fieldLabel] of [
-    ['ru', '/', '5 ночей', 'Даты передержки'],
-    ['sr', '/sr/', '5 noći', 'Datumi pansiona'],
-    ['en', '/en/', '5 nights', 'Boarding dates'],
-  ]) {
-    const page = await openPage(t, route);
-    // Navigate to next month so day 10 and day 15 are always valid future dates
-    await page.click('#hotelCalendarCard [data-cal-nav="1"]');
-    const days = page.locator('#hotelCalendarCard [data-cal-date]:not([disabled])');
-    const day10 = days.nth(9);
-    const day15 = days.nth(14);
-    const iso10 = await day10.getAttribute('data-cal-date');
-    const iso15 = await day15.getAttribute('data-cal-date');
-    await day10.click();
-    await day15.click();
-
-    const summaryText = await page.textContent('#hotelCalendarCard .cal-summary');
-    assert.ok(summaryText.includes(nightsText), `Expected "${nightsText}" in ${lang} summary: ${summaryText}`);
-    assert.match(summaryText, /10[\s.,]000 RSD/);
-    await page.selectOption('#hotelCalendarCard [data-hotel-tier]', 'second');
-    assert.match(await page.textContent('#hotelCalendarCard .cal-summary'), /9[\s.,]500 RSD/);
-    assert.equal(await page.inputValue('#pricingHotelTier [data-hotel-tier]'), 'second');
-
-    // Check responsive overflow at 320px and 1440px on hotel calendar
-    for (const width of [320, 1440]) {
-      await page.setViewportSize({ width, height: 820 });
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width,
-        `Hotel calendar overflow on ${route} at ${width}px`);
-    }
-
-    // Book selected dates -> jumps to quiz step 2 with hotel service selected
-    await page.click('#hotelCalendarCard [data-cal-book]');
-    await page.locator('[data-quiz-opt]').last().click(); // step 2 -> step 3
-    // Quiz calendar should be visible on step 3 with the same selected dates
-    assert.ok(await page.isVisible('#quizCalendarWrap'));
-    assert.equal(await page.inputValue('#quizCalendarWrap [data-hotel-tier]'), 'second');
-    await page.selectOption('#quizCalendarWrap [data-hotel-tier]', 'repeat');
-    assert.match(await page.textContent('#quizCalendarWrap .cal-summary'), /9[\s.,]000 RSD/);
-    assert.equal(await page.locator('#quizCalendarWrap [data-cal-date].is-start').getAttribute('data-cal-date'), iso10);
-    assert.equal(await page.locator('#quizCalendarWrap [data-cal-date].is-end').getAttribute('data-cal-date'), iso15);
-
-    // Check responsive overflow at 320px and 1440px on quiz calendar
-    for (const width of [320, 1440]) {
-      await page.setViewportSize({ width, height: 820 });
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width,
-        `Quiz calendar overflow on ${route} at ${width}px`);
-    }
-
-    // Proceed to step 4 and verify dates appear in preview and all messenger links
-    await page.click('#quizNextBtn');
-    const preview = await page.textContent('#quizMsgPreview');
-    assert.ok(preview.includes(fieldLabel), `Expected "${fieldLabel}" in ${lang} preview`);
-    assert.ok(preview.includes(nightsText), `Expected "${nightsText}" in ${lang} preview`);
-    assert.match(preview, /9[\s.,]000 RSD/);
-    const links = await page.locator('[data-msg-channel]').evaluateAll(nodes => nodes.map(a => a.href));
-    assert.equal(links.length, 3);
-    for (const href of links) {
-      assert.equal(new URL(href).searchParams.get('text'), preview);
-    }
-    if (lang === 'en') {
-      await page.fill('#quizNameInput', 'Test');
-      await page.fill('#quizContact', '@test_booking');
-      await page.fill('#quizNoteInput', 'n'.repeat(1000));
-      await page.click('#quizSubmit button');
-      assert.match(await page.textContent('#quizSubmit [role=status]'), /Shorten your note/);
-    }
-  }
-});
-
 test('Gallery and menu controls fit short screens and return keyboard focus', async t => {
-  const page = await openPage(t, '/en/', {
+  const page = await openPage(t, '/', {
     viewport: { width: 800, height: 360 },
     reducedMotion: 'reduce',
   });
@@ -588,33 +446,15 @@ test('Gallery and menu controls fit short screens and return keyboard focus', as
   }
 });
 
-test('Changing the language preserves a draft and omits boarding dates for other services', async t => {
-  const page = await openPage(t, '/en/');
+test('A submitted booking carries the draft and no boarding dates', async t => {
+  const page = await openPage(t, '/');
   const submissions = [];
   await page.route('**/api/booking', async route => {
     submissions.push(route.request().postDataJSON());
     await route.fulfill({ json: { ok: true } });
   });
-  await page.click('#hotelCalendarCard [data-cal-nav="1"]');
-  const dates = page.locator('#hotelCalendarCard [data-cal-date]:not([disabled])');
-  await dates.nth(1).press('Enter');
-  assert.ok(await dates.nth(1).evaluate(el => el === document.activeElement));
-  await dates.nth(3).click();
-  await page.setViewportSize({ width: 320, height: 568 });
-  const clearDates = page.locator('#hotelCalendarCard [data-cal-clear]');
-  await clearDates.scrollIntoViewIfNeeded();
-  await clearDates.press('Enter');
-  await page.waitForFunction(() => {
-    const active = document.activeElement;
-    const { top, bottom } = active.getBoundingClientRect();
-    return active.matches('#hotelCalendarCard [data-cal-date]') &&
-      top >= document.querySelector('.site-header').getBoundingClientRect().bottom && bottom <= innerHeight;
-  });
-  await dates.nth(1).click();
-  await dates.nth(3).click();
-  await page.setViewportSize({ width: 1440, height: 900 });
-
-  await page.click('[data-price-cta=mobile]');
+  await page.click('[data-service-tab=mobile]');
+  await page.click('#serviceCtaBtn');
   await page.locator('[data-quiz-opt]').first().click();
   await page.fill('#quizDogInput', 'Dog test');
   await page.locator('[data-task-chip]').first().click();
@@ -622,15 +462,12 @@ test('Changing the language preserves a draft and omits boarding dates for other
   await page.fill('#quizNameInput', 'Draft test');
   await page.fill('#quizNoteInput', 'Note test');
   await page.fill('#quizContact', '@test_booking');
-  await page.click('.header-controls [data-lang=sr]');
-  assert.equal(await page.inputValue('#quizNameInput'), 'Draft test');
-  assert.equal(await page.inputValue('#quizContact'), '@test_booking');
   assert.match(await page.textContent('#quizMsgPreview'), /Dog test/);
-  assert.doesNotMatch(await page.textContent('#quizMsgPreview'), /Datumi pansiona/);
+  assert.doesNotMatch(await page.textContent('#quizMsgPreview'), /передержки/);
   await page.click('#quizSubmit button');
   await page.waitForFunction(() => document.querySelector('#quizSubmit button').disabled);
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].note, 'Note test');
   assert.equal(submissions[0].tasks.length, 1);
-  assert.equal(submissions[0].lang, 'sr');
+  assert.equal(submissions[0].lang, 'ru');
 });

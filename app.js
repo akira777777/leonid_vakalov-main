@@ -1,22 +1,16 @@
 import {
   SITE_CONFIG,
   getActiveMessengers,
-  formatMoney,
-  formatSecondaryMoney,
   buildMessengerLink,
 } from './config.js';
 import { TRANSLATIONS } from './i18n.js';
 import { normalizeContact, QUIZ_SERVICE_KEYS } from './booking.js';
-import { HOTEL_TIERS, hotelRate, hotelDiscount } from './pricing.js';
 import { animate, inView, stagger } from './motion.js';
 
 const SERVICE_IMAGES = {
   mobile: '/assets/real/shepherd-park.jpg',
   groups: '/assets/real/plyusha-frisbee-enhanced.jpg',
-  hotel: '/assets/mini-hotel.jpg',
 };
-
-const SERVICE_PRICE_KEYS = { mobile: 'singleSession', groups: 'groupSingle', hotel: 'hotelDay' };
 
 // Only bundled photos have AVIF variants. Custom posts can use any image URL.
 const PHOTO_WIDTHS = {
@@ -25,7 +19,6 @@ const PHOTO_WIDTHS = {
   '/assets/real/leonid-tug-doberman.jpg': 1000,
   '/assets/real/plyusha-frisbee-enhanced.jpg': 1100,
   '/assets/real/fast-track-drug.jpg': 1100,
-  '/assets/mini-hotel.jpg': 1100,
 };
 
 function avifSrcset(path) {
@@ -82,32 +75,16 @@ function applyMessengerLink(el, channel, text) {
 }
 
 const state = {
-  lang: detectInitialLang(),
-  currency: safeStorageGet('terrak9_currency') === 'EUR' ? 'EUR' : 'RSD',
-  hotelTier: 'first',
+  lang: 'ru',
   activeService: 'mobile',
   activeInstaFilter: 'all',
   activeScheduleIdx: 0,
   quizStep: 0,
   replyContact: '',
   submissions: new Map(),
-  calendarView: {
-    year: new Date().getFullYear(),
-    month: new Date().getMonth(),
-  },
   quizData: createQuizData(),
   openFaqIdx: 0,
 };
-
-function detectInitialLang() {
-  const path = window.location.pathname.toLowerCase();
-  if (path === '/sr' || path.startsWith('/sr/')) return 'sr';
-  if (path === '/en' || path.startsWith('/en/')) return 'en';
-  const params = new URLSearchParams(window.location.search);
-  const urlLang = params.get('lang');
-  if (Object.hasOwn(TRANSLATIONS, urlLang)) return urlLang;
-  return 'ru';
-}
 
 function trackEvent(eventName, params = {}) {
   window.LVTracking?.trackEvent(eventName, { lang: state.lang, ...params });
@@ -119,23 +96,6 @@ function getT() {
 
 function resolvePath(obj, path) {
   return path.split('.').reduce((acc, key) => (acc ? acc[key] : undefined), obj);
-}
-
-function renderCurrency() {
-  document.querySelectorAll('[data-price]').forEach((el) => {
-    const price = SITE_CONFIG.prices[el.dataset.price];
-    if (price !== undefined) el.textContent = formatMoney(price, state.currency, state.lang);
-  });
-  document.querySelectorAll('[data-currency]').forEach((btn) => {
-    const active = btn.dataset.currency === state.currency;
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
-  document.querySelectorAll('[data-funnel-price]').forEach((el) => {
-    const { id, from, unit } = getT().hero.funnels.find((item) => item.id === el.dataset.funnelPrice);
-    const amount = formatMoney(SITE_CONFIG.prices[SERVICE_PRICE_KEYS[id]], state.currency, state.lang);
-    el.textContent = `${from ? from + ' ' : ''}${amount} / ${unit}`;
-  });
 }
 
 function renderStaticI18n() {
@@ -190,8 +150,6 @@ function renderStaticI18n() {
   if (instaFb) instaFb.href = SITE_CONFIG.facebookGroupUrl;
   const reviewsLink = document.getElementById('reviewsSocialLink');
   if (reviewsLink) reviewsLink.href = SITE_CONFIG.instagramUrl;
-  const clubLink = document.querySelector('[data-i18n="pricing.clubCardOpen"]');
-  if (clubLink) clubLink.href = `/club-card/?lang=${state.lang}`;
 
   const yearEl = document.getElementById('footerYear');
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
@@ -237,7 +195,6 @@ function renderHeroFunnels() {
       <button type="button" class="funnel-card" data-jump-service="${f.id}" aria-controls="servicePanel">
         <span>
           <span class="funnel-title">${f.title}</span>
-          <span class="funnel-sub" data-funnel-price="${f.id}"></span>
         </span>
         <span class="funnel-arrow" aria-hidden="true">→</span>
       </button>
@@ -362,7 +319,6 @@ function renderServicePanel() {
   document.getElementById('serviceTitle').textContent = item.title;
   document.getElementById('serviceDesc').textContent = item.desc;
 
-  renderServicePrice();
 
   document.getElementById('serviceBullets').innerHTML = item.bullets
     .map((b) => `<li>${b}</li>`)
@@ -371,15 +327,6 @@ function renderServicePanel() {
   const ctaBtn = document.getElementById('serviceCtaBtn');
   ctaBtn.textContent = item.cta;
   ctaBtn.onclick = () => jumpToQuizWithService(state.activeService);
-}
-
-function renderServicePrice() {
-  const { priceNote } = getT().services.items[state.activeService];
-  const keys = { single: 'singleSession', base: 'basePack5', groupSingle: 'groupSingle', hotelDay: 'hotelDay' };
-  document.getElementById('servicePriceNote').textContent = priceNote.replace(
-    /\{(single|base|groupSingle|hotelDay)\}/g,
-    (_, key) => formatMoney(SITE_CONFIG.prices[keys[key]], state.currency, state.lang)
-  );
 }
 
 const galleryPosts = SITE_CONFIG.gallery;
@@ -554,344 +501,6 @@ function bindGalleryViewer() {
   return open;
 }
 
-function renderHotelDeep() {
-  const t = getT();
-  const timelineEl = document.getElementById('hotelTimeline');
-  if (timelineEl) {
-    timelineEl.innerHTML = t.hotelDeep.schedule
-      .map(
-        (slot, idx) => `
-        <button type="button" class="timeline-item ${idx === state.activeScheduleIdx ? 'is-active' : ''}" data-schedule-idx="${idx}">
-          <div class="timeline-top">
-            <span class="timeline-time">${slot.time}</span>
-            <span class="timeline-title">${slot.title}</span>
-          </div>
-          <p class="timeline-detail">${slot.detail}</p>
-        </button>
-      `
-      )
-      .join('');
-
-    timelineEl.querySelectorAll('[data-schedule-idx]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        timelineEl.querySelector('.is-active')?.classList.remove('is-active');
-        state.activeScheduleIdx = Number(btn.dataset.scheduleIdx);
-        btn.classList.add('is-active');
-      });
-    });
-  }
-
-  const pillarsEl = document.getElementById('hotelPillars');
-  if (pillarsEl) {
-    pillarsEl.innerHTML = t.hotelDeep.pillars
-      .map(
-        (p) => `
-        <div class="pillar-card">
-          <span class="pillar-badge">${p.badge}</span>
-          <h4>${p.title}</h4>
-          <p>${p.text}</p>
-        </div>
-      `
-      )
-      .join('');
-  }
-  renderHotelCalendar();
-}
-
-function todayIso() {
-  const now = new Date();
-  return toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
-}
-
-function toIsoDate(year, month, day) {
-  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
-
-function parseIsoDate(iso) {
-  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-function diffNights(checkIn, checkOut) {
-  const a = parseIsoDate(checkIn);
-  const b = parseIsoDate(checkOut);
-  if (!a || !b || b <= a) return 0;
-  return Math.round((b - a) / 86400000);
-}
-
-function formatDisplayDate(iso) {
-  const d = parseIsoDate(iso);
-  if (!d) return '';
-  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
-}
-
-function formatNightsLabel(nights, lang = state.lang) {
-  const forms = getT().calendar.nightsForms;
-  if (lang === 'ru') {
-    const mod10 = nights % 10;
-    const mod100 = nights % 100;
-    if (mod10 === 1 && mod100 !== 11) return `${nights} ${forms[0]}`;
-    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${nights} ${forms[1]}`;
-    return `${nights} ${forms[2]}`;
-  }
-  if (lang === 'sr') {
-    const mod10 = nights % 10;
-    const mod100 = nights % 100;
-    if (mod10 === 1 && mod100 !== 11) return `${nights} ${forms[0]}`;
-    return `${nights} ${forms[1]}`;
-  }
-  return `${nights} ${nights === 1 ? forms[0] : forms[1]}`;
-}
-
-function formatDatesRangeText(lang = state.lang) {
-  const { checkIn, checkOut } = state.quizData;
-  if (!checkIn) return '';
-  if (checkOut && checkOut > checkIn) {
-    const nights = diffNights(checkIn, checkOut);
-    return `${formatDisplayDate(checkIn)} — ${formatDisplayDate(checkOut)} (${formatNightsLabel(nights, lang)})`;
-  }
-  return formatDisplayDate(checkIn);
-}
-
-function getHotelNightlyRate() {
-  return hotelRate(state.hotelTier);
-}
-
-function renderHotelTierControl() {
-  const { hotelTierLabel, hotelTiers } = getT().pricing;
-  return `<label class="hotel-tier-control"><span>${escapeHtml(hotelTierLabel)}</span>
-    <select data-hotel-tier>${HOTEL_TIERS.map(tier => `<option value="${tier}"${state.hotelTier === tier ? ' selected' : ''}>${escapeHtml(hotelTiers[tier])}</option>`).join('')}</select>
-  </label>`;
-}
-
-function getHotelEstimateText() {
-  const { checkIn, checkOut } = state.quizData;
-  const nights = diffNights(checkIn, checkOut);
-  const tier = getT().pricing.hotelTiers[state.hotelTier];
-  const amount = formatMoney((nights || 1) * hotelRate(state.hotelTier), 'RSD', state.lang);
-  const rate = nights ? amount : `${amount} / ${getT().hero.funnels.find(item => item.id === 'hotel').unit}`;
-  return `${getT().calendar.estimateLabel}: ${rate} · ${tier}`;
-}
-
-function isHotelSelected() {
-  return state.quizData.serviceKey === 'hotel';
-}
-
-function handleCalendarDaySelect(iso) {
-  if (!iso || iso < todayIso()) return;
-  const d = state.quizData;
-  if (!d.checkIn || (d.checkIn && d.checkOut)) {
-    d.checkIn = iso;
-    d.checkOut = '';
-  } else if (iso <= d.checkIn) {
-    d.checkIn = iso;
-    d.checkOut = '';
-  } else {
-    d.checkOut = iso;
-  }
-  syncCalendarsUI();
-}
-
-function shiftCalendarMonth(delta) {
-  const now = new Date();
-  const minVal = now.getFullYear() * 12 + now.getMonth();
-  const nextVal = Math.max(minVal, state.calendarView.year * 12 + state.calendarView.month + delta);
-  state.calendarView.year = Math.floor(nextVal / 12);
-  state.calendarView.month = nextVal % 12;
-  syncCalendarsUI();
-}
-
-function clearCalendarDates() {
-  state.quizData.checkIn = '';
-  state.quizData.checkOut = '';
-  syncCalendarsUI();
-}
-
-function buildCalendarGridHtml() {
-  const c = getT().calendar;
-  const { year, month } = state.calendarView;
-  const now = new Date();
-  const isAtMinMonth = year === now.getFullYear() && month === now.getMonth();
-  const today = todayIso();
-  const { checkIn, checkOut } = state.quizData;
-
-  const firstDay = new Date(year, month, 1);
-  const startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-  const cells = [];
-  for (let i = 0; i < startOffset; i++) {
-    cells.push('<span class="cal-day cal-day-empty" aria-hidden="true"></span>');
-  }
-  for (let day = 1; day <= daysInMonth; day++) {
-    const iso = toIsoDate(year, month, day);
-    const isPast = iso < today;
-    const isToday = iso === today;
-    const isStart = iso === checkIn;
-    const isEnd = iso === checkOut;
-    const isInRange = Boolean(checkIn && checkOut && iso > checkIn && iso < checkOut);
-    const classes = ['cal-day'];
-    if (isToday) classes.push('is-today');
-    if (isStart) classes.push('is-start');
-    if (isEnd) classes.push('is-end');
-    if (isInRange) classes.push('is-in-range');
-    const ariaLabel = `${day} ${c.months[month]} ${year}`;
-    cells.push(
-      `<button type="button" class="${classes.join(' ')}" data-cal-date="${iso}" aria-label="${escapeHtml(ariaLabel)}" aria-pressed="${isStart || isEnd}"${isPast ? ' disabled' : ''}>${day}</button>`
-    );
-  }
-
-  return `
-    <div class="cal-widget">
-      <div class="cal-header">
-        <button type="button" class="cal-nav-btn" data-cal-nav="-1" aria-label="${escapeHtml(c.prevMonth)}"${isAtMinMonth ? ' disabled' : ''}>←</button>
-        <div class="cal-month-title" aria-live="polite">${escapeHtml(c.months[month])} ${year}</div>
-        <button type="button" class="cal-nav-btn" data-cal-nav="1" aria-label="${escapeHtml(c.nextMonth)}">→</button>
-      </div>
-      <div class="cal-weekdays" aria-hidden="true">
-        ${c.weekdays.map((w) => `<span>${escapeHtml(w)}</span>`).join('')}
-      </div>
-      <div class="cal-grid" role="group" aria-label="${escapeHtml(c.months[month])} ${year}">
-        ${cells.join('')}
-      </div>
-    </div>
-  `;
-}
-
-function buildCalendarSummaryHtml(showCta) {
-  const c = getT().calendar;
-  const { checkIn, checkOut } = state.quizData;
-  const nights = diffNights(checkIn, checkOut);
-  const nightly = getHotelNightlyRate();
-  const totalRsd = nights * nightly;
-  const hasAny = Boolean(checkIn);
-
-  let statusHtml = '';
-  if (nights > 0) {
-    statusHtml = `
-      <div class="cal-estimate-row">
-        <div>
-          <span class="cal-stat-label">${escapeHtml(c.nightsLabel)}</span>
-          <strong class="cal-stat-val">${escapeHtml(formatNightsLabel(nights))}</strong>
-        </div>
-        <div>
-          <span class="cal-stat-label">${escapeHtml(c.estimateLabel)}</span>
-          <strong class="cal-stat-val cal-stat-price">${escapeHtml(formatMoney(totalRsd, state.currency, state.lang))}</strong>
-          <span class="cal-stat-sub">${escapeHtml(formatSecondaryMoney(totalRsd, state.currency, state.lang))}</span>
-        </div>
-      </div>
-    `;
-  } else {
-    statusHtml = `<p class="cal-hint-text">${escapeHtml(checkIn ? c.pickCheckoutHint : c.emptyHint)}</p>`;
-  }
-
-  return `
-    <div class="cal-summary">
-      <div class="cal-dates-pair">
-        <div class="cal-date-box ${checkIn ? 'has-value' : ''}">
-          <span class="cal-stat-label">${escapeHtml(c.checkInLabel)}</span>
-          <strong>${escapeHtml(checkIn ? formatDisplayDate(checkIn) : c.notSelected)}</strong>
-        </div>
-        <div class="cal-date-box ${checkOut ? 'has-value' : ''}">
-          <span class="cal-stat-label">${escapeHtml(c.checkOutLabel)}</span>
-          <strong>${escapeHtml(checkOut ? formatDisplayDate(checkOut) : c.notSelected)}</strong>
-        </div>
-      </div>
-      ${statusHtml}
-      ${renderHotelTierControl()}
-      <p class="cal-rate-note">${escapeHtml(c.rateNote)} (${escapeHtml(formatMoney(nightly, state.currency, state.lang))})</p>
-      <div class="cal-actions">
-        ${showCta ? `<button type="button" class="btn btn-primary" data-cal-book>${escapeHtml(nights > 0 ? c.bookBtn : c.bookBtnDefault)}</button>` : ''}
-        <button type="button" class="btn btn-outline btn-sm" data-cal-clear${hasAny ? '' : ' hidden'}>${escapeHtml(c.clearBtn)}</button>
-      </div>
-    </div>
-  `;
-}
-
-function bindCalendarEvents(root) {
-  const restoreFocus = (selector, preventScroll = true) => {
-    const target = root.querySelector(selector) ||
-      root.querySelector('[data-cal-nav]:enabled');
-    target?.focus({ preventScroll });
-  };
-  root.querySelectorAll('[data-cal-nav]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const direction = Number(btn.dataset.calNav);
-      shiftCalendarMonth(direction);
-      restoreFocus(`[data-cal-nav="${direction}"]:enabled`);
-    });
-  });
-  root.querySelectorAll('[data-cal-date]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const iso = btn.dataset.calDate;
-      handleCalendarDaySelect(iso);
-      restoreFocus(`[data-cal-date="${iso}"]`);
-    });
-  });
-  root.querySelector('[data-cal-clear]')?.addEventListener('click', () => {
-    clearCalendarDates();
-    restoreFocus('[data-cal-date]:enabled', false);
-  });
-  root.querySelector('[data-cal-book]')?.addEventListener('click', () => {
-    jumpToQuizWithService('hotel');
-  });
-}
-
-function renderHotelCalendar() {
-  const card = document.getElementById('hotelCalendarCard');
-  if (!card) return;
-  const c = getT().calendar;
-  card.innerHTML = `
-    <div class="hotel-cal-info">
-      <span class="eyebrow">${escapeHtml(c.eyebrow)}</span>
-      <h3 class="hotel-cal-title">${escapeHtml(c.title)}</h3>
-      <p class="hotel-cal-lead">${escapeHtml(c.lead)}</p>
-    </div>
-    <div class="hotel-cal-grid-wrap">
-      ${buildCalendarGridHtml()}
-    </div>
-    ${buildCalendarSummaryHtml(true)}
-  `;
-  bindCalendarEvents(card);
-}
-
-function renderQuizCalendar() {
-  const wrap = document.getElementById('quizCalendarWrap');
-  if (!wrap) return;
-  const show = isHotelSelected();
-  wrap.hidden = !show;
-  if (!show) {
-    wrap.innerHTML = '';
-    return;
-  }
-  const c = getT().calendar;
-  wrap.innerHTML = `
-    <div class="quiz-cal-head">
-      <div class="task-chips-label">${escapeHtml(c.quizTitle)}</div>
-      <span class="quiz-cal-sub">${escapeHtml(c.quizHint)}</span>
-    </div>
-    ${buildCalendarGridHtml()}
-    ${buildCalendarSummaryHtml(false)}
-  `;
-  bindCalendarEvents(wrap);
-}
-
-function syncCalendarsUI() {
-  renderHotelCalendar();
-  renderQuizCalendar();
-  if (state.quizStep === 3) {
-    const updated = buildQuizSummaryText();
-    const preview = document.getElementById('quizMsgPreview');
-    if (preview) preview.textContent = updated;
-    document.querySelectorAll('#quizMessengerGrid [data-msg-channel]').forEach((a) => {
-      a.href = buildMessengerLink(a.dataset.msgChannel, updated);
-    });
-    refreshBookingStatus?.();
-  }
-}
-
-
 function renderMethod() {
   const t = getT();
   document.getElementById('methodDoList').innerHTML = t.method.doList
@@ -900,69 +509,6 @@ function renderMethod() {
   document.getElementById('methodDontList').innerHTML = t.method.dontList
     .map((x) => `<li>${x}</li>`)
     .join('');
-}
-
-function renderPricing() {
-  const t = getT();
-  const grid = document.getElementById('pricingGrid');
-  if (!grid) return;
-
-  const tierControl = document.getElementById('pricingHotelTier');
-  if (tierControl) tierControl.innerHTML = renderHotelTierControl();
-
-  grid.innerHTML = t.pricing.cards
-    .map((card) => {
-      const baseRsd = SITE_CONFIG.prices[card.priceKey];
-      const isHotelDiscounted = card.id === 'hotel' && hotelDiscount(state.hotelTier) > 0;
-      const finalRsd = card.id === 'hotel' ? hotelRate(state.hotelTier) : baseRsd;
-      const mainMoney = formatMoney(finalRsd, state.currency, state.lang);
-      const oldMoney = isHotelDiscounted
-        ? `<span class="price-old">${formatMoney(baseRsd, state.currency, state.lang)}</span>`
-        : '';
-      const secMoney = formatSecondaryMoney(finalRsd, state.currency, state.lang);
-      const extraHtml = isHotelDiscounted
-        ? `<div class="price-extra">${escapeHtml(t.pricing.hotelTiers[state.hotelTier])}</div>`
-        : card.extraNoteKey
-          ? `<div class="price-extra">${card.extraNotePrefix} ${formatMoney(SITE_CONFIG.prices[card.extraNoteKey], state.currency, state.lang)}${card.extraNoteSuffix || ''}</div>`
-          : '';
-
-      return `
-        <article class="price-card ${card.featured ? 'is-featured' : ''}">
-          ${card.featured ? `<span class="price-badge">${t.pricing.popularBadge}</span>` : ''}
-          <h3>${card.name}</h3>
-          <p class="price-subtitle">${card.subtitle}</p>
-          <div class="price-amount-block">
-            <div class="price-main">${oldMoney}${mainMoney}</div>
-            <div class="price-meta">
-              <span>${secMoney}</span>
-              <span>${card.unit}</span>
-            </div>
-            ${extraHtml}
-          </div>
-          <ul class="price-features">
-            ${card.features.map((f) => `<li>${f}</li>`).join('')}
-          </ul>
-          <button type="button" class="btn ${card.featured ? 'btn-primary' : 'btn-outline'}" data-price-cta="${card.quizService}">
-            ${card.cta}
-          </button>
-        </article>
-      `;
-    })
-    .join('');
-
-  grid.querySelectorAll('[data-price-cta]').forEach((btn) => {
-    btn.addEventListener('click', () => jumpToQuizWithService(btn.dataset.priceCta));
-  });
-
-  const clubCtaBtn = document.getElementById('clubBannerCtaBtn');
-  if (clubCtaBtn) {
-    clubCtaBtn.onclick = () => {
-      state.quizData.note = t.pricing.clubQuizNote;
-      state.quizStep = 0;
-      renderQuiz();
-      scrollToBooking();
-    };
-  }
 }
 
 function renderCoverageAndReviews() {
@@ -1010,8 +556,6 @@ function createQuizData() {
     dog: '',
     name: '',
     note: '',
-    checkIn: '',
-    checkOut: '',
   };
 }
 
@@ -1032,9 +576,6 @@ function buildQuizSummaryText() {
   const lines = [t.quiz.msgHeader];
   if (service) lines.push(`• ${f.service}: ${service}`);
   if (location) lines.push(`• ${f.location}: ${location}`);
-  const datesText = isHotelSelected() ? formatDatesRangeText() : '';
-  if (datesText) lines.push(`• ${f.dates}: ${datesText}`);
-  if (isHotelSelected()) lines.push(`• ${getHotelEstimateText()}`);
   if (d.dog) lines.push(`• ${f.dog}: ${d.dog}`);
   if (tasks.length) lines.push(`• ${f.tasks}: ${tasks.join(', ')}`);
   if (d.name) lines.push(`• ${f.name}: ${d.name}`);
@@ -1059,9 +600,6 @@ function bindBookingForm(body, labels) {
   const status = form.querySelector('[role="status"]');
   const buildSubmissionNote = () => {
     const parts = [];
-    const datesText = isHotelSelected() ? formatDatesRangeText() : '';
-    if (datesText) parts.push(`${getT().quiz.msgFields.dates}: ${datesText}`);
-    if (isHotelSelected()) parts.push(getHotelEstimateText());
     if (state.quizData.note.trim()) parts.push(state.quizData.note.trim());
     return parts.join('\n');
   };
@@ -1075,10 +613,10 @@ function bindBookingForm(body, labels) {
     contact: normalizeContact(state.replyContact),
   });
   const snapshot = () => {
-    const { serviceKey, locationIndex, taskIndexes, dog, name, note, checkIn, checkOut } = state.quizData;
+    const { serviceKey, locationIndex, taskIndexes, dog, name, note } = state.quizData;
     return JSON.stringify([
       serviceKey, locationIndex, [...taskIndexes].sort((a, b) => a - b), dog.trim(), name.trim(), note.trim(),
-      normalizeContact(state.replyContact), isHotelSelected() ? [checkIn, checkOut, state.hotelTier] : [],
+      normalizeContact(state.replyContact),
     ]);
   };
   const update = () => {
@@ -1217,7 +755,6 @@ function renderQuiz({ focus = false } = {}) {
           })
           .join('')}
       </div>
-      <div class="quiz-calendar-wrap" id="quizCalendarWrap" hidden></div>
     `;
 
     document.getElementById('quizDogInput').addEventListener('input', (e) => {
@@ -1234,8 +771,6 @@ function renderQuiz({ focus = false } = {}) {
         btn.setAttribute('aria-pressed', String(selected));
       });
     });
-
-    renderQuizCalendar();
 
     nextBtn.hidden = false;
     nextBtn.textContent = t.quiz.nextBtn;
@@ -1331,7 +866,6 @@ function renderQuiz({ focus = false } = {}) {
       state.submissions.clear();
       state.replyContact = '';
       state.quizData = createQuizData();
-      renderHotelCalendar();
       renderQuiz({ focus: true });
     };
   }
@@ -1470,56 +1004,16 @@ function initDeferredSections() {
 function renderAll() {
   renderStaticI18n();
   renderHeroFunnels();
-  renderCurrency();
   renderStats();
   renderAbout();
   renderServices();
-  renderHotelDeep();
   renderMethod();
-  renderPricing();
   renderQuiz();
   renderFooterMessengers();
   renderedSections.forEach(section => deferredSections.get(section)());
 }
 
 function bindGlobalControls() {
-  document.querySelectorAll('[data-lang]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const lang = btn.dataset.lang;
-      if (!Object.hasOwn(TRANSLATIONS, lang) || lang === state.lang) return;
-      state.lang = lang;
-      safeStorageSet('terrak9_lang', lang);
-      const targetPath = lang === 'ru' ? '/' : `/${lang}/`;
-      const url = new URL(location.href);
-      url.pathname = targetPath;
-      url.searchParams.delete('lang');
-      window.history.replaceState(null, '', url);
-      renderAll();
-    });
-  });
-
-
-  document.querySelectorAll('[data-currency]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (state.currency === btn.dataset.currency) return;
-      state.currency = btn.dataset.currency;
-      safeStorageSet('terrak9_currency', state.currency);
-      renderCurrency();
-      renderServicePrice();
-      renderPricing();
-      syncCalendarsUI();
-    });
-  });
-
-  document.addEventListener('change', event => {
-    const select = event.target.closest('[data-hotel-tier]');
-    if (!select || !HOTEL_TIERS.includes(select.value) || state.hotelTier === select.value) return;
-    const container = select.closest('#pricingHotelTier, #hotelCalendarCard, #quizCalendarWrap');
-    state.hotelTier = select.value;
-    renderPricing();
-    syncCalendarsUI();
-    container?.querySelector('[data-hotel-tier]')?.focus({ preventScroll: true });
-  });
 
   const menuToggle = document.getElementById('mobileMenuToggle');
   const drawer = document.getElementById('mobileDrawer');
@@ -1554,7 +1048,7 @@ function bindGlobalControls() {
 }
 
 const MOTION_EASE = [0.22, 1, 0.36, 1];
-const STAGGER_GROUPS = '.about-grid, .method-grid, .pricing-grid, .coverage-layout';
+const STAGGER_GROUPS = '.about-grid, .method-grid, .coverage-layout';
 
 function prefersReducedMotion() {
   return matchMedia('(prefers-reduced-motion: reduce)').matches;

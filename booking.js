@@ -1,5 +1,5 @@
 // The website form accepts a Telegram username or a phone number for the reply.
-export const QUIZ_SERVICE_KEYS = Object.freeze(['mobile', 'groups', 'hotel', 'consult']);
+export const QUIZ_SERVICE_KEYS = Object.freeze(['mobile', 'groups', 'consult']);
 
 export function normalizeContact(value) {
   const contact = value.trim();

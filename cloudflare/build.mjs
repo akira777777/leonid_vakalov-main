@@ -5,11 +5,10 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const destination = join(root, '.cloudflare-public');
 const pages = [
-  'index.html', 'en/index.html', 'sr/index.html', 'maintenance/index.html',
-  'app.js', 'booking.js', 'config.js', 'fonts.css', 'i18n.js', 'motion.js', 'pricing.js',
+  'index.html', 'maintenance/index.html',
+  'app.js', 'booking.js', 'config.js', 'fonts.css', 'i18n.js', 'motion.js',
   'robots.txt', 'sitemap.xml', 'styles.css', 'tracking.js',
   'admin/index.html', 'admin/admin.css', 'admin/admin.js', 'admin/demo.js', 'admin/icons.js',
-  'club-card/index.html', 'club-card/club-card.css', 'club-card/club-card.js', 'club-card/qr-matrices.js',
 ];
 const mediaExtensions = new Set(['.avif', '.gif', '.ico', '.jpeg', '.jpg', '.mp4', '.png', '.svg', '.webp', '.woff', '.woff2']);
 
