@@ -8,6 +8,7 @@ import {
 import { TRANSLATIONS } from './i18n.js';
 import { normalizeContact, QUIZ_SERVICE_KEYS } from './booking.js';
 import { HOTEL_TIERS, hotelRate, hotelDiscount } from './pricing.js';
+import { animate, inView, stagger } from './motion.js';
 
 const SERVICE_IMAGES = {
   mobile: '/assets/real/shepherd-park.jpg',
@@ -1552,24 +1553,61 @@ function bindGlobalControls() {
   }
 }
 
+const MOTION_EASE = [0.22, 1, 0.36, 1];
+const STAGGER_GROUPS = '.about-grid, .method-grid, .pricing-grid, .coverage-layout';
+
+function prefersReducedMotion() {
+  return matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// Hides targets, plays the animation, then removes inline styles so CSS stays in charge.
+function playMotion(targets, keyframes, options) {
+  const list = [...targets];
+  if (!list.length) return;
+  const cleanup = () => list.forEach((el) => {
+    el.style.opacity = '';
+    el.style.transform = '';
+  });
+  list.forEach((el) => { el.style.opacity = '0'; });
+  try {
+    Promise.resolve(animate(list, keyframes, { ease: MOTION_EASE, ...options }).finished).then(cleanup, cleanup);
+  } catch {
+    cleanup();
+  }
+}
+
 function initScrollReveal() {
-  const els = document.querySelectorAll('.reveal');
-  if (!('IntersectionObserver' in window)) {
+  const els = [...document.querySelectorAll('.reveal')];
+  if (prefersReducedMotion() || !('IntersectionObserver' in window)) {
     els.forEach((el) => el.classList.add('is-visible'));
     return;
   }
-  const io = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          io.unobserve(entry.target);
-        }
-      });
-    },
-    { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
-  );
-  els.forEach((el) => io.observe(el));
+  document.documentElement.classList.add('motion');
+  const seen = new WeakSet();
+  inView(els, (el) => {
+    if (seen.has(el)) return;
+    seen.add(el);
+    el.classList.add('is-visible');
+    if (el.matches(STAGGER_GROUPS) && el.children.length) {
+      playMotion(el.children, { opacity: [0, 1], transform: ['translateY(24px)', 'translateY(0px)'] },
+        { duration: 0.7, delay: stagger(0.08) });
+    } else {
+      playMotion([el], { opacity: [0, 1], transform: ['translateY(24px)', 'translateY(0px)'] },
+        { duration: 0.75 });
+    }
+  }, { amount: 0.08, margin: '0px 0px -30px 0px' });
+}
+
+function initHeroEntrance() {
+  if (prefersReducedMotion()) return;
+  playMotion(document.querySelectorAll('.hero-copy > *'),
+    { opacity: [0, 1], transform: ['translateY(20px)', 'translateY(0px)'] },
+    { duration: 0.8, delay: stagger(0.09) });
+  const photo = document.querySelector('.hero-photo-frame');
+  if (photo) {
+    playMotion([photo], { opacity: [0, 1], transform: ['scale(1.04)', 'scale(1)'] },
+      { duration: 1.1, delay: 0.15 });
+  }
 }
 
 const openGalleryViewer = bindGalleryViewer();
@@ -1578,3 +1616,4 @@ bindGlobalControls();
 document.documentElement.classList.add('js');
 initDeferredSections();
 initScrollReveal();
+initHeroEntrance();
