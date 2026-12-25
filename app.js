@@ -43,22 +43,6 @@ const MESSENGER_SHORT = {
 };
 
 
-function safeStorageGet(key) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function safeStorageSet(key, value) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Storage may be unavailable in strict private mode or embedded webviews.
-  }
-}
-
 function externalLinkAttrs(channel) {
   return channel === 'viber' ? '' : ' target="_blank" rel="noopener noreferrer"';
 }
@@ -78,7 +62,6 @@ const state = {
   lang: 'ru',
   activeService: 'mobile',
   activeInstaFilter: 'all',
-  activeScheduleIdx: 0,
   quizStep: 0,
   replyContact: '',
   submissions: new Map(),
@@ -123,12 +106,6 @@ function renderStaticI18n() {
       if (typeof value === 'string') el.setAttribute(attribute, value);
     });
   }
-
-  document.querySelectorAll('[data-lang]').forEach((btn) => {
-    const active = btn.dataset.lang === state.lang;
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
 
   const primaryChannel = getActiveMessengers(state.lang)[0];
   const heroDirectBtn = document.getElementById('heroDirectMessengerBtn');
@@ -258,9 +235,11 @@ function updateTabs(container, selected) {
 
 function selectService(id) {
   if (state.activeService === id) return;
-  state.activeService = id;
   const tabs = document.getElementById('serviceTabs');
-  updateTabs(tabs, tabs.querySelector(`[data-service-tab="${id}"]`));
+  const selected = tabs?.querySelector(`[data-service-tab="${id}"]`);
+  if (!selected) return;
+  state.activeService = id;
+  updateTabs(tabs, selected);
   renderServicePanel();
 }
 
@@ -307,7 +286,8 @@ function renderServicePanel() {
   if (img) {
     const path = SERVICE_IMAGES[state.activeService];
     if (img.getAttribute('src') !== path) {
-      img.parentElement.querySelector('source').srcset = avifSrcset(path);
+      const source = img.parentElement?.querySelector('source');
+      if (source) source.srcset = avifSrcset(path);
       img.src = path;
     }
     img.alt = item.imageAlt;
@@ -342,22 +322,35 @@ function renderGallery() {
   const matches = (post, key) => key === 'all' || post.category === key || galleryKind(post) === key;
   let selection;
 
-  filters.setAttribute('aria-label', t.title);
+  filters.setAttribute('aria-label', t.filterLabel);
   filters.innerHTML = t.filters.map(({ id, label }) => `
     <button class="service-tab" type="button" data-insta-filter="${id}">
       ${label} <small>${posts.filter(post => matches(post, id)).length}</small>
     </button>`).join('');
   grid.innerHTML = posts.map((post, i) => {
     const srcset = avifSrcset(post.image);
-    const video = galleryKind(post) === 'video';
+    const localVideo = Boolean(post.video);
+    const badge = localVideo
+      ? `${galleryPlatform(post)} · ${post.duration || t.video}`
+      : post.type === 'reel'
+        ? `${galleryPlatform(post)} · ${t.reel}`
+        : galleryPlatform(post);
+    const zoom = Number(post.zoom);
+    const frameParts = [];
+    if (post.frame) frameParts.push(`object-position: ${escapeHtml(post.frame)}`);
+    if (zoom > 1 && zoom <= 3) {
+      frameParts.push(`transform: scale(${zoom})`);
+      frameParts.push(`transform-origin: ${escapeHtml(post.frame || 'center')}`);
+    }
+    const frame = frameParts.length ? ` style="${frameParts.join('; ')}"` : '';
     return `<button type="button" class="insta-card" data-index="${i}" aria-haspopup="dialog">
       <span class="insta-card-media">
         <picture>
           ${srcset ? `<source type="image/avif" srcset="${srcset}" sizes="auto, (max-width: 479px) 100vw, (max-width: 900px) 50vw, 390px">` : ''}
-          <img src="${post.image}" alt="" loading="lazy" decoding="async">
+          <img src="${escapeHtml(post.image)}" alt="" width="400" height="300" loading="lazy" decoding="async"${frame}>
         </picture>
-        <span class="media-type">${galleryPlatform(post)}${video ? ' · ' + (post.duration || t.video) : ''}</span>
-        ${video ? '<span aria-hidden="true" class="play-icon"></span>' : ''}
+        <span class="media-type">${badge}</span>
+        ${localVideo ? '<span aria-hidden="true" class="play-icon"></span>' : ''}
       </span>
       <span class="media-title">${escapeHtml((post.subject || post.title)[state.lang])}</span>
     </button>`;
@@ -371,7 +364,8 @@ function renderGallery() {
       btn.setAttribute('aria-pressed', String(active));
     }
     selection = posts.filter(post => matches(post, key));
-    posts.forEach((post, i) => { grid.children[i].hidden = !selection.includes(post); });
+    const visibleSet = new Set(selection);
+    posts.forEach((post, i) => { grid.children[i].hidden = !visibleSet.has(post); });
   }
   filters.onclick = event => {
     const btn = event.target.closest('button');
@@ -381,12 +375,14 @@ function renderGallery() {
   grid.onclick = event => {
     const button = event.target.closest('button');
     if (!button) return;
-    openGalleryViewer(selection, selection.indexOf(posts[button.dataset.index]), button);
+    const pos = selection.indexOf(posts[Number(button.dataset.index)]);
+    if (pos >= 0) openGalleryViewer(selection, pos, button);
   };
 }
 
 function bindGalleryViewer() {
   const viewer = document.getElementById('mediaViewer');
+  if (!viewer) return () => {};
   const stage = document.getElementById('viewerStage');
   const title = document.getElementById('viewerTitle');
   const link = document.getElementById('viewerLink');
@@ -419,6 +415,7 @@ function bindGalleryViewer() {
     const image = new Image();
     image.alt = label;
     image.src = post.image;
+    if (post.frame) image.style.objectPosition = post.frame;
     picture.append(image);
     return picture;
   }
@@ -476,18 +473,22 @@ function bindGalleryViewer() {
     selection = posts;
     show(position, trigger);
   }
-  watch.hidden = !watchablePosts.length;
-  watch.setAttribute('aria-haspopup', 'dialog');
-  const duration = watch.querySelector('small');
-  duration.textContent = watchablePosts[0]?.duration || '';
-  duration.hidden = !duration.textContent;
-  watch.onclick = () => open(watchablePosts, 0, watch);
+  if (watch) {
+    watch.hidden = !watchablePosts.length;
+    watch.setAttribute('aria-haspopup', 'dialog');
+    const duration = watch.querySelector('small');
+    if (duration) {
+      duration.textContent = watchablePosts[0]?.duration || '';
+      duration.hidden = !duration.textContent;
+    }
+    watch.onclick = () => open(watchablePosts, 0, watch);
+  }
   close.onclick = () => viewer.close();
   viewer.onclick = event => { if (event.target === viewer) viewer.close(); };
   viewer.onclose = () => {
     if (viewer.open) return;
     clearStage();
-    opener?.focus({ preventScroll: true });
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
   };
   prev.onclick = () => show(index - 1);
   next.onclick = () => show(index + 1);
@@ -527,20 +528,24 @@ function renderCoverageAndReviews() {
     )
     .join('');
 
-  document.getElementById('reviewsGrid').innerHTML = t.coverage.reviews
+  const reviews = t.coverage.reviews.filter((review) => review.text);
+  const block = document.querySelector('.reviews-block');
+  if (block) block.hidden = reviews.length === 0;
+  document.getElementById('reviewsGrid').innerHTML = reviews
     .map(
       (r) => `
       <article class="review-card">
         <div>
           <div class="review-stars">
             <span role="img" aria-label="${escapeHtml(t.ui.fiveStars)}">★★★★★</span>
-            <span class="review-lang">${r.lang}</span>
+            <span class="review-lang">${escapeHtml(r.lang)}</span>
           </div>
-          <p class="review-text" style="margin-top: 12px;">«${r.text}»</p>
+          <p class="review-text" style="margin-top: 12px;">«${escapeHtml(r.text)}»</p>
+          ${r.translation ? `<p class="review-translation">${escapeHtml(r.translation)}</p>` : ''}
         </div>
         <div class="review-author">
-          <strong>${r.author}</strong>
-          <span>${r.dog}</span>
+          <strong>${escapeHtml(r.author)}</strong>
+          <span>${escapeHtml(r.dog)}</span>
         </div>
       </article>
     `
@@ -626,20 +631,32 @@ function bindBookingForm(body, labels) {
     status.textContent = phase && phase !== 'sending' ? labels[phase] : '';
   };
   contact.addEventListener('input', () => { state.replyContact = contact.value; });
-  for (const field of body.querySelectorAll('input, textarea')) field.addEventListener('input', update);
+  for (const field of body.querySelectorAll('input, textarea')) {
+    field.addEventListener('input', () => {
+      field.removeAttribute('aria-invalid');
+      update();
+    });
+  }
   refreshBookingStatus = update;
   update();
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (button.disabled) return;
-    if (!state.quizData.name.trim() || !normalizeContact(contact.value)) {
+    const nameInput = body.querySelector('#quizNameInput');
+    const noteInput = body.querySelector('#quizNoteInput');
+    const hasName = Boolean(state.quizData.name.trim());
+    const hasContact = Boolean(normalizeContact(contact.value));
+    if (!hasName || !hasContact) {
       status.textContent = labels.invalid;
-      (state.quizData.name.trim() ? contact : body.querySelector('#quizNameInput')).focus();
+      if (!hasName) nameInput?.setAttribute('aria-invalid', 'true');
+      if (!hasContact) contact.setAttribute('aria-invalid', 'true');
+      (hasName ? contact : nameInput)?.focus();
       return;
     }
     if (buildSubmissionNote().length > 1000) {
       status.textContent = labels.noteTooLong;
-      body.querySelector('#quizNoteInput').focus();
+      noteInput?.setAttribute('aria-invalid', 'true');
+      noteInput?.focus();
       return;
     }
     state.replyContact = contact.value;
@@ -742,7 +759,7 @@ function renderQuiz({ focus = false } = {}) {
     body.innerHTML = `
       ${heading}
       <label class="quiz-field-label" for="quizDogInput">${escapeHtml(t.quiz.dogLabel)}</label>
-      <input type="text" class="quiz-input" id="quizDogInput" maxlength="200" placeholder="${escapeHtml(step.breedPlaceholder)}" value="${escapeHtml(state.quizData.dog)}" />
+      <input type="text" class="quiz-input" id="quizDogInput" name="dog" maxlength="200" autocomplete="off" placeholder="${escapeHtml(step.breedPlaceholder)}" value="${escapeHtml(state.quizData.dog)}" />
       <div class="task-chips-label">${step.tasksLabel}</div>
       <div class="task-chips">
         ${step.tasks
@@ -785,14 +802,14 @@ function renderQuiz({ focus = false } = {}) {
     body.innerHTML = `
       ${heading}
       <label class="quiz-field-label" for="quizNameInput">${escapeHtml(t.quiz.nameLabel)}</label>
-      <input type="text" class="quiz-input" id="quizNameInput" maxlength="100" autocomplete="name" placeholder="${escapeHtml(step.namePlaceholder)}" value="${escapeHtml(state.quizData.name)}" />
+      <input type="text" class="quiz-input" id="quizNameInput" name="name" form="quizSubmit" maxlength="100" autocomplete="name" placeholder="${escapeHtml(step.namePlaceholder)}" value="${escapeHtml(state.quizData.name)}" />
       <label class="quiz-field-label" for="quizNoteInput">${escapeHtml(t.quiz.noteLabel)}</label>
-      <textarea class="quiz-textarea" id="quizNoteInput" maxlength="1000" rows="2" placeholder="${escapeHtml(step.notePlaceholder)}">${escapeHtml(state.quizData.note)}</textarea>
+      <textarea class="quiz-textarea" id="quizNoteInput" name="note" form="quizSubmit" maxlength="1000" rows="2" placeholder="${escapeHtml(step.notePlaceholder)}">${escapeHtml(state.quizData.note)}</textarea>
       <div class="task-chips-label">${step.previewTitle}</div>
       <div class="msg-preview" id="quizMsgPreview">${escapeHtml(msgText)}</div>
       <form class="quiz-submit" id="quizSubmit">
         <label for="quizContact">${t.quiz.web.contact}</label>
-        <input type="text" class="quiz-input" id="quizContact" maxlength="40" autocomplete="tel" value="${escapeHtml(state.replyContact)}" aria-describedby="quizNotice" />
+        <input type="text" class="quiz-input" id="quizContact" name="contact" maxlength="40" autocomplete="tel" spellcheck="false" autocapitalize="off" value="${escapeHtml(state.replyContact)}" aria-describedby="quizNotice" />
         <p id="quizNotice">${t.quiz.web.notice}</p>
         <button type="submit" class="btn btn-primary btn-full">${t.quiz.web.submit}</button>
         <p role="status"></p>
@@ -843,19 +860,37 @@ function renderQuiz({ focus = false } = {}) {
     });
 
     const copyBtn = document.getElementById('copyQuizBtn');
+    let copyTimer;
     copyBtn.addEventListener('click', async () => {
       trackEvent('quiz_complete', {
         channel: 'clipboard',
         service: getQuizAnswers().service || 'unspecified',
       });
+      const text = buildQuizSummaryText();
+      let copied = false;
       try {
-        await navigator.clipboard.writeText(buildQuizSummaryText());
-        copyBtn.textContent = step.copiedBtn;
-        setTimeout(() => {
-          copyBtn.textContent = step.copyBtn;
-        }, 2000);
+        await navigator.clipboard.writeText(text);
+        copied = true;
       } catch {
-        // fallback ignored
+        const helper = document.createElement('textarea');
+        helper.value = text;
+        helper.setAttribute('readonly', '');
+        helper.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.append(helper);
+        helper.select();
+        try {
+          copied = document.execCommand('copy');
+        } catch {
+          copied = false;
+        }
+        helper.remove();
+      }
+      if (copied) {
+        clearTimeout(copyTimer);
+        copyBtn.textContent = step.copiedBtn;
+        copyTimer = setTimeout(() => {
+          if (copyBtn.isConnected) copyBtn.textContent = step.copyBtn;
+        }, 2000);
       }
     });
 
@@ -889,11 +924,11 @@ function renderFaq() {
     .map(
       (item, idx) => `
       <div class="faq-item ${idx === state.openFaqIdx ? 'is-open' : ''}">
-        <button type="button" class="faq-trigger" aria-expanded="${idx === state.openFaqIdx}" data-faq-idx="${idx}">
+        <button type="button" class="faq-trigger" aria-expanded="${idx === state.openFaqIdx}" aria-controls="faq-answer-${idx}" data-faq-idx="${idx}">
           <span>${item.q}</span>
           <span class="faq-plus" aria-hidden="true">+</span>
         </button>
-        <p class="faq-answer" ${idx === state.openFaqIdx ? '' : 'hidden'}>${item.a}</p>
+        <p class="faq-answer" id="faq-answer-${idx}" ${idx === state.openFaqIdx ? '' : 'hidden'}>${item.a}</p>
       </div>
     `
     )
@@ -933,11 +968,13 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-const deferredSections = new Map([
-  [document.getElementById('instagram'), renderGallery],
-  [document.getElementById('location'), renderCoverageAndReviews],
-  [document.getElementById('faq'), renderFaq],
-]);
+const deferredSections = new Map(
+  [
+    [document.getElementById('instagram'), renderGallery],
+    [document.getElementById('location'), renderCoverageAndReviews],
+    [document.getElementById('faq'), renderFaq],
+  ].filter(([section]) => Boolean(section))
+);
 const renderedSections = new Set();
 let sectionsObserver;
 
@@ -952,6 +989,10 @@ function renderSectionsThrough(target) {
     renderedSections.add(section);
     sectionsObserver?.unobserve(section);
     changed = true;
+  }
+  if (renderedSections.size === deferredSections.size) {
+    sectionsObserver?.disconnect();
+    sectionsObserver = null;
   }
   return changed;
 }
@@ -1027,12 +1068,17 @@ function bindGlobalControls() {
     drawer.querySelectorAll('a').forEach((a) => {
       a.addEventListener('click', () => {
         setMenuOpen(false);
-        const target = document.getElementById(a.hash.slice(1));
+        const target = anchorTarget(a.hash);
         if (target) {
           target.tabIndex = -1;
           target.focus({ preventScroll: true });
         }
       });
+    });
+    const header = document.querySelector('.site-header');
+    document.addEventListener('click', (event) => {
+      if (drawer.hidden || !header || header.contains(event.target)) return;
+      setMenuOpen(false);
     });
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || event.defaultPrevented || drawer.hidden || document.querySelector('dialog[open]')) return;
@@ -1054,15 +1100,16 @@ function prefersReducedMotion() {
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-// Hides targets, plays the animation, then removes inline styles so CSS stays in charge.
+// Plays the animation (hiding targets only when fading in from 0), then removes inline styles so CSS stays in charge.
 function playMotion(targets, keyframes, options) {
   const list = [...targets];
   if (!list.length) return;
+  const hidesFromZero = Array.isArray(keyframes.opacity) && keyframes.opacity[0] === 0;
   const cleanup = () => list.forEach((el) => {
     el.style.opacity = '';
     el.style.transform = '';
   });
-  list.forEach((el) => { el.style.opacity = '0'; });
+  if (hidesFromZero) list.forEach((el) => { el.style.opacity = '0'; });
   try {
     Promise.resolve(animate(list, keyframes, { ease: MOTION_EASE, ...options }).finished).then(cleanup, cleanup);
   } catch {
@@ -1072,13 +1119,17 @@ function playMotion(targets, keyframes, options) {
 
 function initScrollReveal() {
   const els = [...document.querySelectorAll('.reveal')];
-  if (prefersReducedMotion() || !('IntersectionObserver' in window)) {
+  const revealAll = () => {
+    document.documentElement.classList.remove('motion');
     els.forEach((el) => el.classList.add('is-visible'));
+  };
+  if (prefersReducedMotion() || !('IntersectionObserver' in window)) {
+    revealAll();
     return;
   }
   document.documentElement.classList.add('motion');
   const seen = new WeakSet();
-  inView(els, (el) => {
+  const stopInView = inView(els, (el) => {
     if (seen.has(el)) return;
     seen.add(el);
     el.classList.add('is-visible');
@@ -1089,18 +1140,25 @@ function initScrollReveal() {
       playMotion([el], { opacity: [0, 1], transform: ['translateY(24px)', 'translateY(0px)'] },
         { duration: 0.75 });
     }
-  }, { amount: 0.08, margin: '0px 0px -30px 0px' });
+  }, { amount: 'some', margin: '0px 0px -24px 0px' });
+
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (event) => {
+    if (!event.matches) return;
+    stopInView?.();
+    revealAll();
+  });
 }
 
 function initHeroEntrance() {
   if (prefersReducedMotion()) return;
+  // Keep above-the-fold H1 and LCP hero photo immediately visible (no opacity: 0 delay).
   playMotion(document.querySelectorAll('.hero-copy > *'),
-    { opacity: [0, 1], transform: ['translateY(20px)', 'translateY(0px)'] },
-    { duration: 0.8, delay: stagger(0.09) });
+    { transform: ['translateY(14px)', 'translateY(0px)'] },
+    { duration: 0.6, delay: stagger(0.06) });
   const photo = document.querySelector('.hero-photo-frame');
   if (photo) {
-    playMotion([photo], { opacity: [0, 1], transform: ['scale(1.04)', 'scale(1)'] },
-      { duration: 1.1, delay: 0.15 });
+    playMotion([photo], { transform: ['scale(1.03)', 'scale(1)'] },
+      { duration: 0.85 });
   }
 }
 

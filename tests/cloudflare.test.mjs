@@ -80,14 +80,15 @@ function post(instance, path, data, headers = {}) {
     body: JSON.stringify(data) });
 }
 
-test('maintenance serves all three languages, pauses bookings and keeps trainer authentication', async () => {
+test('maintenance serves Russian notice, pauses bookings and keeps trainer authentication', async () => {
   for (const path of ['/', '/en/', '/sr/', '/club-card/', '/app.js', '/assets/practice/pitch-1.mp4']) {
     const response = await maintenance.fetch(site + path);
     assert.equal(response.status, 503);
     assert.equal(response.headers.get('Retry-After'), '3600');
     assert.match(response.headers.get('Cache-Control'), /no-store/);
     const html = await response.text();
-    for (const lang of ['ru', 'sr-Latn', 'en']) assert.match(html, new RegExp(`<section[^>]*lang="${lang}"`));
+    assert.match(html, /<html[^>]*lang="ru"/);
+    assert.match(html, /Сайт временно закрыт на обновление/);
     assert.match(html, /https:\/\/t\.me\/Leonic66/);
   }
   const previous = calls.length;

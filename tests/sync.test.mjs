@@ -54,6 +54,42 @@ test('Invalid domains or missing tags stop the update before any write', async t
   assert.equal(await readFile(sitemap, 'utf8'), before);
 });
 
+function structuredData(html) {
+  const match = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(match, 'JSON-LD');
+  return JSON.parse(match[1]);
+}
+
+function faqPairs(html) {
+  return structuredData(html)['@graph']
+    .find(item => item['@type'] === 'FAQPage')
+    .mainEntity
+    .map(question => ({ q: question.name, a: question.acceptedAnswer.text }));
+}
+
+test('Page copy and FAQ markup match the Russian text and survive a domain sync', async t => {
+  const html = await readFile(new URL('index.html', root), 'utf8');
+  const ru = TRANSLATIONS.ru;
+  const attr = pattern => {
+    const match = html.match(pattern);
+    assert.ok(match, String(pattern));
+    return match[1];
+  };
+  assert.equal(attr(/<meta name="description" content="([^"]*)"/), ru.meta.description);
+  assert.equal(attr(/<meta property="og:description" content="([^"]*)"/), ru.meta.description);
+  assert.equal(attr(/<meta name="twitter:description" content="([^"]*)"/), ru.meta.description);
+  assert.equal(attr(/<p class="hero-subtitle"[^>]*>([^<]*)</), ru.hero.subtitle);
+  const expected = ru.faq.items.map(({ q, a }) => ({ q, a }));
+  assert.deepEqual(faqPairs(html), expected);
+  assert.equal(structuredData(html)['@graph'].find(item => item['@type'] === 'LocalBusiness').description, ru.meta.description);
+
+  const dir = await fixture(t);
+  await syncSite(dir, { ...SITE_CONFIG, siteUrl: 'https://migration.example.test/' }, true);
+  const migrated = await readFile(new URL('index.html', dir), 'utf8');
+  assert.deepEqual(faqPairs(migrated), expected);
+  assert.equal(structuredData(migrated)['@graph'].find(item => item['@type'] === 'LocalBusiness').description, ru.meta.description);
+});
+
 test('The site is Russian-only and shows no prices or boarding service', async () => {
   assert.deepEqual(Object.keys(TRANSLATIONS), ['ru']);
   const html = await readFile(new URL('index.html', root), 'utf8');

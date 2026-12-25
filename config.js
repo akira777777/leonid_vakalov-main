@@ -181,6 +181,8 @@ export const SITE_CONFIG = {
       type: 'p',
       category: 'method',
       image: '/assets/real/fast-track-drug.jpg',
+      frame: '4% 36%',
+      zoom: 1.62,
       date: { ru: 'Закреплено · Журнал «ДРУГ»' },
       url: 'https://www.instagram.com/vakalovleonid/p/Cx8dYmdK2x2/',
       tag: { ru: 'Авторский спорт' },
@@ -204,14 +206,6 @@ export function getActiveMessengers(lang = 'ru') {
     ru: ['telegram', 'whatsapp', 'viber'],
   };
   return byLang[lang] || byLang.ru;
-}
-
-const NUMBER_LOCALES = {
-  ru: 'ru-RU',
-};
-
-function formatNumber(amount, lang = 'ru') {
-  return amount.toLocaleString(NUMBER_LOCALES[lang] || NUMBER_LOCALES.ru);
 }
 
 export function buildMessengerLink(channel, text) {
